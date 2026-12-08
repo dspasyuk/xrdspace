@@ -13,3 +13,19 @@ data/
 *.log
 .DS_Store
 /test/
+
+# checkcif subpackage: keep the decoded test definitions (needed by the test
+# suite); the heavy PLATON reference sources and CIF fixtures are not shipped
+# (the tests skip missing fixtures gracefully).
+!checkcif/data/
+!checkcif/data/check.def
+checkcif/data/*.bak
+checkcif/platon.f
+checkcif/publish*.cif
+
+# PLATON Fortran reference sources (reverse-engineering material, not shipped)
+platon/
+
+# local scratch / benchmark dirs
+.bench-old/
+.review-tmp/

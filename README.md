@@ -49,6 +49,7 @@ SHELXD / SHELXT / SHELXS.
 | 11. Beam damage | `--rad` quantifies radiation damage over the course of the scan (RADDOSE-style): each observation's rotation angle (PSI) is the dose coordinate, and the mean intensity recorded *late* in the scan is compared with that recorded *early*, per resolution shell, giving a decay constant and a damage verdict |
 | 12. Absorption correction | `--abs` (AIMLESS method, Evans & McCoy, *Acta Cryst.* D66, 210 (2010)): corrects intensity variations from X-ray absorption across **multiple scans** of the same crystal by fitting a spherical-harmonic absorption surface + per-scan scale offsets from the redundancy of equivalent reflections, plus a per-scan SD σ correction |
 | 13. Multi-dataset merging | Several `--hklin` files (**HKL and/or MTZ**, mixed freely) are merged into one dataset XSCALE-style: unit cells are cross-checked, each dataset is put on the common scale with a fitted **K·exp(−B/2d²)** relative-scale correction, and the report shows the per-dataset scale, B factor and inter-dataset agreement R before/after scaling |
+| 14. CIF validation | `--checkcif` validates CIF file(s) with the **checkCIF/PLATON** structure-validation suite (the `checkcif` subpackage bundled in `checkcif/`): 545 test definitions drive checks on data integrity, cell/symmetry, ADPs and geometry, and the **ALERTS** are reported grouped by level (A/B/C/G) |
 
 ---
 
@@ -56,11 +57,14 @@ SHELXD / SHELXT / SHELXS.
 
 - **Node.js 18 or newer** (uses built-in `fetch` in the test harness; the
   library itself only needs `node:fs`, `node:vm`, `node:path`, `node:url`).
-- No `npm install` needed — there are no dependencies.
+- One bundled dependency: run `npm install` once to link the **checkcif**
+  subpackage (`checkcif/`, `file:./checkcif`). Only `--checkcif` needs it —
+  everything else runs without it.
 
 ```sh
 git clone https://github.com/dspasyuk/xrdspace.git
 cd xrdspace
+npm install
 ```
 
 ---
@@ -109,6 +113,9 @@ node src/xrdspace.js hklin data.hkl hklout merged.hkl spacegroup "P 21/c"
 | `--format <fmt>` | Which file(s) `--download` fetches: `pdb` (RCSB legacy `.pdb`), `cif` (mmCIF; PDB and COD), `both` (`.pdb` + `.cif` for PDB hits, `.cif` for COD — the default), or `native` (the database's own format: PDB → `.pdb`, COD → `.cif`) |
 | `--valid` | **Validate** the determined space group against an offline PDB unit-cell/space-group lookup table (default `data/pdb-cells.json`). No network access: reports VERIFIED / MISMATCH / AMBIGUOUS (enantiomorph) / INDETERMINATE, with the space groups the PDB assigns to cells matching the query cell (uses `--tol` / `--tol-angle`) |
 | `--pdb-table <file>` | Path to the PDB lookup table used by `--valid` (default: `data/pdb-cells.json`). Build it once with `node scripts/build-pdb-table.js` |
+| `--checkcif [file.cif ...]` | **Validate CIF file(s)** with the checkCIF/PLATON test suite (the `checkcif` subpackage bundled in `checkcif/`). The CIF files are positional arguments (same slot `--hklin` uses); reports ALERTS grouped by level (A/B/C/G). Requires `npm install` once. See *CIF structure validation* below |
+| `--html` | With `--checkcif`: emit a **self-contained HTML report** instead of text — the summary becomes an HTML table and each ALERT is collapsible; **clicking an alert expands its check.def explanation** |
+| `--htmlout <file>` | With `--checkcif`: write the HTML report to `<file>` (implies `--html`) |
 | `--rad` | **RADDOSE-style beam-damage analysis**: use each observation's rotation angle (PSI column) as the dose coordinate and compare the mean intensity recorded *late* in the scan with that recorded *early*, per resolution shell (R = ⟨I⟩_late/⟨I⟩_early; R < 1 = decayed). Needs input with a per-observation rotation angle (**unmerged XDS_ASCII** with a PSI column, or **Bruker P4P**, whose ω is the rotation angle); on other input it reports why it is not usable. The per-shell table is written to the consolidated report (`xrdspace.log`) |
 | `--rad-minisig <n>` | I/σ threshold for observations entering the damage analysis (default `2`) |
 | `--rad-early <frac>` | Fraction of the rotation counted as "early" (default `0.25`) |
@@ -363,6 +370,113 @@ Example output:
     No.    14 was determined. Check the indexing / space-group assignment.
 ==============================================
 ```
+
+### CIF structure validation (`--checkcif`)
+
+Before submission, crystal-structure CIFs are validated with **checkCIF/PLATON**
+(Spek, *Acta Cryst.* E76, 1–11 (2020)). xrdspace bundles a JavaScript
+implementation of the suite as the **`checkcif`** subpackage (`checkcif/`),
+driven by the 545 test definitions decoded from PLATON's `check.def`; the
+space-group dictionary is shared with xrdspace itself (single source of truth
+in `src/space-groups.js`). Run `npm install` once to link it.
+
+```sh
+node src/xrdspace.js --checkcif structure.cif          # one CIF
+node src/xrdspace.js --checkcif a.cif b.cif            # several CIFs
+npm run checkcif -- structure.cif                      # same, via npm script
+node src/xrdspace.js --checkcif structure.cif --html   # HTML report (stdout)
+node src/xrdspace.js --checkcif structure.cif --htmlout report.html
+```
+
+The CIF files are positional arguments (the same slot `--hklin` uses). Each
+report has three sections, mirroring a genuine checkCIF/PLATON output:
+
+1. **Summary page** — the IUCr checkCIF two-column *Calculated / Reported*
+   table: datablock, bond precision and wavelength, unit cell (with esds) and
+   temperature, then a column-aligned table of volume, space group and Hall
+   symbol (calculated *from symmetry* vs reported), moiety and sum formula
+   (occupancy-weighted atom counts), M<sub>r</sub>, density, Z, F(000), μ,
+   hklmax, Nref, transmission limits, θ(max), and the refinement R factors.
+   The Calculated and Reported columns line up vertically. Values PLATON
+   derives by means that need a connectivity/transmission model are left
+   blank, as in the genuine report.
+2. **ALERTS** — grouped by level: **A** (must fix), **B** (should fix),
+   **C** (check), **G** (general information), each with the test number, the
+   checkCIF message and the calculated value.
+3. **Results summary** — the ALERT_Level / ALERT_Type counts and the per-category
+   "% Satisfied" statistics (or a *Congratulations* block when no A/B/C alerts
+   were raised).
+
+```
+checkcif: 545 test definitions loaded, 175 tests implemented
+======================================================================
+  checkCIF validation — publish (1).cif
+======================================================================
+
+Datablock: D963_a
+Bond precision:  C-C = 0.0105 A  Wavelength=0.77489
+Cell:            a=7.4010(15)  b=12.559(3)  c=15.150(3)
+                 alpha=72.89(3)  beta=81.94(3)  gamma=82.58(3)
+Temperature:     100 K
+                 Calculated     Reported
+Volume           1326.8(5)      1326.8(5)
+Space group      P -1           P -1
+Hall group       -P 1           -P 1
+Moiety formula                  C24 H28 N7 O, C3 H5 O3, H2 O
+Sum formula      C27 H35 N7 O5  C27 H35 N7 O5
+Mr               537.62         537.62
+Dx,g cm-3        1.346          1.346
+Z                2              2
+Mu (mm-1)        0.115          0.115
+F000             572.0          572.0
+h,k,lmax         8,14,18        8,14,18
+Nref             4625           4625
+Tmin,Tmax                       0.006,0.025
+Correction method= # Reported T Limits: Tmin=0.006 Tmax=0.025 AbsCorr = MULTI-SCAN
+Data completeness= 0.984  Theta(max)= 27.500
+R(reflections)= 0.0771(  3864)  wR2(reflections)= 0.1920(  4625)
+S = 1.211  Npar= 414
+
+  ALERTS: A=0  B=4  C=17  G=11  (total 32)
+
+----------------------------------------------------------------------
+  LEVEL B
+----------------------------------------------------------------------
+  [B/2] _072: SHELXL First Parameter in WGHT Unusually Large 2 Report
+  ...
+=====================================================================
+#                                                                    *
+=====================================================================
+               ALERT_Level and ALERT_Type Summary
+               ==================================
+  4 ALERT_Level_B = A Potentially Serious Problem - Consider Carefully
+ 17 ALERT_Level_C = Check. Ensure it is Not caused by an Omission or Oversight
+ 11 ALERT_Level_G = General Info/Check that it is not Something Unexpected
+   ...
+   3 Missing  Experimental  Info Issue(s) (Out of   46 Tests) -    93 % Satisfied
+   ...
+```
+
+The status line goes to stderr and the report to stdout, so
+`xrdspace --checkcif x.cif > report.txt` captures just the report.
+
+With `--html` (or `--htmlout report.html`, which implies `--html`) the same
+content is rendered as a **self-contained HTML document** (inline CSS, no
+JavaScript): the summary page becomes an HTML table, and every ALERT is a
+collapsible entry — **clicking an alert expands the check.def explanation**
+for that test (why it fires and what to do about it), using the browser's
+native `<details>`/`<summary>` toggling.
+
+The subpackage has its own test suite and CLI:
+
+```sh
+npm run test:checkcif                       # checkcif unit + end-to-end tests
+node checkcif/src/cli.js structure.cif      # checkcif's standalone CLI (--json, --html, --htmlout)
+```
+
+See `checkcif/README.md` for the reverse-engineering notes, the test-category
+map (`_0xx` general, `_1xx` cell/symmetry, `_2xx` ADPs, `_3xx`–`_5xx` geometry,
+`_9xx` reflection data) and the implementation roadmap.
 
 ### Beam-damage analysis (`--rad`, RADDOSE-style)
 

@@ -21,6 +21,11 @@
 // labels only; every column is stored as a single 4-byte float regardless of
 // type.
 
+// Buffer-compat: the real Node Buffer when available, else a Uint8Array-based
+// shim, so writeMtz() works in a plain browser too (see buffer-compat.js).
+import { BufferCompat } from './buffer-compat.js';
+const Buffer = BufferCompat;
+
 // Map a column label to its conventional MTZ type letter.
 const TYPE_BY_LABEL = {
     H: 'H', K: 'H', L: 'H',

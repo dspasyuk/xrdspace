@@ -18,7 +18,14 @@
 // (cell-search.js). The table entries are pre-sorted by the reduced a-length so
 // a query only scans a narrow length window.
 
-import fs from 'node:fs';
+// node:fs is only available under Node. Import it lazily/guarded so this module
+// also loads in a plain browser (where `process` is undefined and the import is
+// skipped). In the browser, load the table with loadPdbLookupFromUrl() or by
+// passing pre-parsed data to loadPdbLookup().
+let fs = null;
+if (typeof process !== 'undefined' && process.versions && process.versions.node) {
+    fs = (await import('node:fs')).default;
+}
 
 import { niggliReduce } from './cell-search.js';
 
@@ -86,16 +93,45 @@ export function buildPdbLookupTable(rows) {
     return entries;
 }
 
-// Load (and cache) a lookup table from its JSON file. The file is either a bare
-// array of entries or an object with an `entries` array.
+// Load (and cache) a lookup table. Accepts:
+//   - a filesystem path (Node): read synchronously via node:fs
+//   - pre-parsed data (object/array, any environment): used directly
+// In a plain browser there is no filesystem, so pass pre-parsed data or use
+// loadPdbLookupFromUrl(). The JSON is either a bare array of entries or an
+// object with an `entries` array.
 const lookupCache = new Map();
-export function loadPdbLookup(filePath) {
-    if (lookupCache.has(filePath)) return lookupCache.get(filePath);
-    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+function normalizeTable(raw) {
     const entries = Array.isArray(raw) ? raw : raw.entries;
     if (!Array.isArray(entries)) throw new Error('Invalid PDB lookup table (no entries array).');
-    const table = { entries, meta: raw && !Array.isArray(raw) ? raw : { count: entries.length } };
-    lookupCache.set(filePath, table);
+    return { entries, meta: raw && !Array.isArray(raw) ? raw : { count: entries.length } };
+}
+export function loadPdbLookup(source) {
+    // Pre-parsed data (object/array) — usable in any environment.
+    if (source && typeof source === 'object') {
+        const table = normalizeTable(source);
+        lookupCache.set(source, table);
+        return table;
+    }
+    const key = String(source);
+    if (lookupCache.has(key)) return lookupCache.get(key);
+    if (!fs) {
+        throw new Error('loadPdbLookup: no filesystem in this environment. In a browser, use loadPdbLookupFromUrl(url) or pass pre-parsed table data.');
+    }
+    const raw = JSON.parse(fs.readFileSync(key, 'utf8'));
+    const table = normalizeTable(raw);
+    lookupCache.set(key, table);
+    return table;
+}
+
+// Browser/async loader: fetch the JSON table from a URL (works in a plain
+// browser and in Node 18+). Cached by URL.
+export async function loadPdbLookupFromUrl(url) {
+    if (lookupCache.has(url)) return lookupCache.get(url);
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`loadPdbLookupFromUrl: HTTP ${res.status} for ${url}`);
+    const raw = await res.json();
+    const table = normalizeTable(raw);
+    lookupCache.set(url, table);
     return table;
 }
 

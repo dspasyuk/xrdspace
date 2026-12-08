@@ -1,13 +1,17 @@
 {
   "name": "xrdspace",
-  "version": "1.2.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "XPREP-style space-group determination and reflection merging for X-ray diffraction HKL data (JavaScript)",
   "main": "src/index.js",
   "bin": {
     "xrdspace": "src/xrdspace.js"
   },
+  "dependencies": {
+    "checkcif": "file:./checkcif"
+  },
   "scripts": {
+    "checkcif": "node src/xrdspace.js --checkcif",
     "test": "node tests/xrdspace-compare-10k.js --xrd",
     "test:mx": "node tests/xrdspace-mx.js",
     "test:xprep": "node tests/xrdspace-compare-10k.js --xprep --picks tests/cod-picks-10k-500.json",
@@ -18,7 +22,7 @@
     "test:rad": "node tests/xrdspace-rad.js",
     "test:abs": "node tests/xrdspace-abs.js",
     "test:p4p": "node tests/xrdspace-p4p.js",
-    "test:dscale": "node tests/xrdspace-dscale.js",
+    "test:checkcif": "node checkcif/tests/run-tests.js && node tests/xrdspace-checkcif.js",
     "build:pdb": "node scripts/build-pdb-table.js",
     "demo": "node scripts/serve-demo.js"
   },
