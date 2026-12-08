@@ -3,9 +3,9 @@
 // Browser adapter that runs the *real* xrdspace engine (the pure ES modules in
 // ../src) on the taurine dataset. Nothing here re-implements the science: we
 // import analyze.js / laue.js / op-math.js / hkl-parser.js directly and call the
-// same functions the CLI does. The only browser-specific pieces are (a) loading
-// the space-group dictionary without node:fs and (b) a little crystallographic
-// geometry used to place reflections and symmetry copies in the 3D scene.
+// same functions the CLI does. The only browser-specific piece is a little
+// crystallographic geometry used to place reflections and symmetry copies in
+// the 3D scene.
 
 import { parseHkl } from '../src/hkl-parser.js';
 import {
@@ -22,6 +22,7 @@ import {
 import { buildLaueGroups } from '../src/laue.js';
 import { dSpacing } from '../src/merge.js';
 import { parseOperation, directToReciprocal, isInvariant, phase, det3, applyMat } from '../src/op-math.js';
+import SpaceGroupsData from '../src/space-groups.js';
 
 // ---------------------------------------------------------------------------
 // Space-group dictionary
@@ -29,19 +30,13 @@ import { parseOperation, directToReciprocal, isInvariant, phase, det3, applyMat 
 
 let _sgData = null;
 
-// space-groups.js is a plain browser script (`const SpaceGroupsData = [...]`)
-// so we fetch it and evaluate it in an isolated function scope. This avoids
-// node:fs/vm while still using the exact dictionary the CLI ships.
+// space-groups.js is a pure ES module (default-exported array), so we import
+// it directly — this works in Node, browsers and bundlers with no node:fs/vm
+// and no eval. Kept async for API compatibility with callers.
 export async function loadSpaceGroups() {
   if (_sgData) return _sgData;
-  const url = new URL('../src/space-groups.js', import.meta.url);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Could not load space-groups.js (${res.status})`);
-  const src = await res.text();
-  // eslint-disable-next-line no-new-func
-  const factory = new Function(`${src}\nreturn SpaceGroupsData;`);
-  _sgData = factory();
-  if (!Array.isArray(_sgData)) throw new Error('space-groups.js did not define SpaceGroupsData');
+  _sgData = SpaceGroupsData;
+  if (!Array.isArray(_sgData)) throw new Error('space-groups.js did not export an array');
   return _sgData;
 }
 
