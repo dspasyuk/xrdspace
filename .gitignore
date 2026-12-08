@@ -14,12 +14,9 @@ data/
 .DS_Store
 /test/
 
-# checkcif subpackage: keep the decoded test definitions (needed by the test
-# suite); the heavy PLATON reference sources and CIF fixtures are not shipped
-# (the tests skip missing fixtures gracefully).
-!checkcif/data/
-!checkcif/data/check.def
-checkcif/data/*.bak
+# checkcif subpackage: the heavy PLATON reference sources and CIF fixtures are
+# not shipped (the tests skip missing fixtures gracefully). The check.def test
+# definitions live embedded in checkcif/src/check-def-text.js.
 checkcif/platon.f
 checkcif/publish*.cif
 

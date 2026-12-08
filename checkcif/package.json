@@ -11,8 +11,7 @@
   },
   "scripts": {
     "test": "node tests/run-tests.js",
-    "validate": "node src/cli.js",
-    "decode:checkdef": "python3 tools/decode_checkdef.py platon.f data/check.def"
+    "validate": "node src/cli.js"
   },
   "keywords": [
     "crystallography",

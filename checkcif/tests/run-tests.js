@@ -11,6 +11,7 @@ import { dirname } from 'node:path';
 
 import { parseCif, CIF_UNDEFINED } from '../src/cif-parser.js';
 import { parseCheckDef, indexTests } from '../src/checkdef.js';
+import { CHECK_DEF_TEXT } from '../src/check-def-text.js';
 import { CheckCIF } from '../src/index.js';
 import { resolveSpaceGroup } from '../src/space-groups.js';
 import { parseNumEsd } from '../src/model.js';
@@ -104,7 +105,8 @@ section('CIF parser — real files');
 // ---------------------------------------------------------------------------
 section('check.def parser');
 {
-    const text = readFileSync(path.join(ROOT, 'data', 'check.def'), 'utf8');
+    // Parse the embedded check.def text — the exact data the runtime uses.
+    const text = CHECK_DEF_TEXT;
     const tests = parseCheckDef(text);
     ok(tests.length >= 450, `check.def: parsed ${tests.length} tests (>=450)`);
     const byId = indexTests(tests);

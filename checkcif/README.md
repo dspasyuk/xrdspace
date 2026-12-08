@@ -13,14 +13,11 @@ integrate with [xrdspace](https://github.com/dspasyuk/xrdspace).
 
 PLATON's validation is **data-driven**. The entire test suite is defined in a
 text file, `check.def`, which is embedded in `platon.f` as a packed Fortran
-`BLOCK DATA CHECK_CIF` (each integer encodes 4 ASCII characters). We recover
-the readable `check.def` with `tools/decode_checkdef.py`:
+`BLOCK DATA CHECK_CIF` (each integer encodes 4 ASCII characters). The decoded,
+readable text is embedded verbatim in this package as `src/check-def-text.js`
+(browser-safe, no build step needed).
 
-```
-python3 tools/decode_checkdef.py platon.f data/check.def
-```
-
-This yields **457 test stanzas**. Each stanza is a criteria line plus a message
+The file contains **545 test stanzas**. Each stanza is a criteria line plus a message
 template:
 
 ```
@@ -58,7 +55,7 @@ Tests are grouped by number:
 
 The **computation** for each test lives in the `PLAxxx` Fortran subroutines;
 `check.def` supplies the thresholds and message templates. `checkcif.js` mirrors
-this: `src/check-def-text.js` embeds the recovered `check.def`, and each test's
+this: `src/check-def-text.js` embeds the full `check.def` text, and each test's
 logic is a small JS function registered by test number.
 
 ## Architecture
@@ -67,7 +64,7 @@ logic is a small JS function registered by test number.
 src/
   cif-parser.js     tolerant CIF parser (loops, quotes, semicolon text, esds)
   checkdef.js       parses check.def into test definitions
-  check-def-text.js embedded check.def (auto-generated; browser-safe)
+  check-def-text.js embedded check.def text (browser-safe, single source)
   model.js          structure model: atoms, cell, space group, experimental
   space-groups.js   space-group dictionary, imported live from xrdspace
   levels.js         ALERT level (A/B/C/G) calibration table
@@ -82,16 +79,12 @@ src/
     index.js        test registry
   index.js          CheckCIF class (main API)
   cli.js            command-line validator
-tools/
-  decode_checkdef.py  recovers check.def from platon.f BLOCK DATA
 tests/
   run-tests.js      zero-dependency test harness
-data/
-  check.def         recovered test definitions
 ```
 
 All core modules are **browser-safe** (no `node:` imports). Only `src/cli.js`
-and `tools/` use Node APIs.
+uses Node APIs.
 
 ## Usage
 
