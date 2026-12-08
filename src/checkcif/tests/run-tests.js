@@ -312,6 +312,44 @@ O1 O 0.3 0.3 0.3 1.0 0.02
 }
 
 // ---------------------------------------------------------------------------
+section('undefined space-group name (regression: Symbol leak)');
+{
+    // A CIF may carry "_symmetry_space_group_name_H-M ?" — the parser marks
+    // such values with the CIF_UNDEFINED symbol. The symbol must never reach
+    // the model or the report renderer (it used to crash renderSummaryPage
+    // with "Cannot convert a Symbol value to a string").
+    const cif = `data_undef_sg
+_cell_length_a 10.0
+_cell_length_b 10.0
+_cell_length_c 10.0
+_cell_angle_alpha 90.0
+_cell_angle_beta 90.0
+_cell_angle_gamma 90.0
+_symmetry_space_group_name_H-M ?
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+C1 C 0.1 0.1 0.1 1.0 0.02
+`;
+    const checker = new CheckCIF();
+    const result = checker.validate(cif);
+    ok(result.model.spaceGroup.name === null, 'undef sg: model.spaceGroup.name is null (not a Symbol)');
+    let report = null, threw = null;
+    try {
+        report = checker.renderReport(result, { fileName: 'undef_sg.cif' });
+    } catch (e) { threw = e; }
+    ok(threw === null, `undef sg: renderReport does not throw${threw ? ' — ' + threw.message : ''}`);
+    ok(typeof report === 'string' && report.includes('checkCIF validation'), 'undef sg: report renders');
+    const html = checker.renderHtmlReport(result, { fileName: 'undef_sg.cif' });
+    ok(html.startsWith('<!DOCTYPE html>'), 'undef sg: HTML report renders');
+}
+
+// ---------------------------------------------------------------------------
 section('end-to-end validation');
 {
     const checker = new CheckCIF();

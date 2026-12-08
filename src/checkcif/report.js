@@ -308,10 +308,13 @@ export function summaryRows({ model, fileName }) {
     // Row kinds: 'plain'  — free-form info line (fields joined by two spaces);
     //            'header' — label column + compact remainder (cell, T, ...);
     //            'table'  — label | Calculated | Reported (columns aligned).
+    // Symbols (e.g. a leaked CIF_UNDEFINED) are rendered as empty strings so
+    // they can never crash the padded-column layout below.
+    const str = (f) => (typeof f === 'symbol' ? '' : f);
     const rows = [];
-    const plain = (...fields) => rows.push({ kind: 'plain', fields: fields.filter(f => f != null && f !== '') });
-    const header = (label, ...rest) => rows.push({ kind: 'header', fields: [label, ...rest.filter(f => f != null && f !== '')] });
-    const table = (label, calc, rep) => rows.push({ kind: 'table', fields: [label ?? '', calc ?? '', rep ?? ''] });
+    const plain = (...fields) => rows.push({ kind: 'plain', fields: fields.map(str).filter(f => f != null && f !== '') });
+    const header = (label, ...rest) => rows.push({ kind: 'header', fields: [str(label), ...rest.map(str).filter(f => f != null && f !== '')] });
+    const table = (label, calc, rep) => rows.push({ kind: 'table', fields: [str(label) ?? '', str(calc) ?? '', str(rep) ?? ''] });
 
     // --- Datablock ---
     const block = (model.blockName && String(model.blockName).trim()) || fileName || 'unknown';

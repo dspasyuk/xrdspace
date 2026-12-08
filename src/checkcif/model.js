@@ -201,8 +201,11 @@ export function buildModel(parseResult, sgProvider = null) {
     const itNumber = getNum('_space_group_it_number') ?? getNum('_space_group_sgroup_number');
     let sgName = get('_space_group_name_h-m_alt') ?? get('_symmetry_space_group_name_h-m')
         ?? get('_space_group_name_h-m') ?? get('_symmetry_space_group_name_hall');
-    if (typeof sgName === 'string') sgName = sgName.trim();
-    model.spaceGroup.name = sgName || null;
+    // get() may return the CIF_UNDEFINED symbol (tag present, value "?") —
+    // never let it escape into the model.
+    if (typeof sgName !== 'string') sgName = null;
+    else sgName = sgName.trim() || null;
+    model.spaceGroup.name = sgName;
     model.spaceGroup.itNumber = (typeof itNumber === 'number') ? itNumber : null;
     if (sgProvider) {
         const sg = (itNumber != null) ? sgProvider(itNumber) : (sgName ? sgProvider(sgName) : null);
