@@ -26,3 +26,6 @@ platon/
 # local scratch / benchmark dirs
 .bench-old/
 .review-tmp/
+
+# generated checkCIF reports (scratch output)
+test.html
