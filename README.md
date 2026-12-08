@@ -49,7 +49,7 @@ SHELXD / SHELXT / SHELXS.
 | 11. Beam damage | `--rad` quantifies radiation damage over the course of the scan (RADDOSE-style): each observation's rotation angle (PSI) is the dose coordinate, and the mean intensity recorded *late* in the scan is compared with that recorded *early*, per resolution shell, giving a decay constant and a damage verdict |
 | 12. Absorption correction | `--abs` (AIMLESS method, Evans & McCoy, *Acta Cryst.* D66, 210 (2010)): corrects intensity variations from X-ray absorption across **multiple scans** of the same crystal by fitting a spherical-harmonic absorption surface + per-scan scale offsets from the redundancy of equivalent reflections, plus a per-scan SD σ correction |
 | 13. Multi-dataset merging | Several `--hklin` files (**HKL and/or MTZ**, mixed freely) are merged into one dataset XSCALE-style: unit cells are cross-checked, each dataset is put on the common scale with a fitted **K·exp(−B/2d²)** relative-scale correction, and the report shows the per-dataset scale, B factor and inter-dataset agreement R before/after scaling |
-| 14. CIF validation | `--checkcif` validates CIF file(s) with the **checkCIF/PLATON** structure-validation suite (the `checkcif` subpackage bundled in `checkcif/`): 545 test definitions drive checks on data integrity, cell/symmetry, ADPs and geometry, and the **ALERTS** are reported grouped by level (A/B/C/G) |
+| 14. CIF validation | `--checkcif` validates CIF file(s) with the **checkCIF/PLATON** structure-validation suite (in `src/checkcif/`): 545 test definitions drive checks on data integrity, cell/symmetry, ADPs and geometry, and the **ALERTS** are reported grouped by level (A/B/C/G) |
 
 ---
 
@@ -57,9 +57,8 @@ SHELXD / SHELXT / SHELXS.
 
 - **Node.js 18 or newer** (uses built-in `fetch` in the test harness; the
   library itself only needs `node:fs`, `node:vm`, `node:path`, `node:url`).
-- One bundled dependency: run `npm install` once to link the **checkcif**
-  subpackage (`checkcif/`, `file:./checkcif`). Only `--checkcif` needs it —
-  everything else runs without it.
+- **Zero runtime dependencies** — everything, including the checkCIF/PLATON
+  validation suite (`src/checkcif/`), ships in this repository.
 
 ```sh
 git clone https://github.com/dspasyuk/xrdspace.git
@@ -113,7 +112,7 @@ node src/xrdspace.js hklin data.hkl hklout merged.hkl spacegroup "P 21/c"
 | `--format <fmt>` | Which file(s) `--download` fetches: `pdb` (RCSB legacy `.pdb`), `cif` (mmCIF; PDB and COD), `both` (`.pdb` + `.cif` for PDB hits, `.cif` for COD — the default), or `native` (the database's own format: PDB → `.pdb`, COD → `.cif`) |
 | `--valid` | **Validate** the determined space group against an offline PDB unit-cell/space-group lookup table (default `data/pdb-cells.json`). No network access: reports VERIFIED / MISMATCH / AMBIGUOUS (enantiomorph) / INDETERMINATE, with the space groups the PDB assigns to cells matching the query cell (uses `--tol` / `--tol-angle`) |
 | `--pdb-table <file>` | Path to the PDB lookup table used by `--valid` (default: `data/pdb-cells.json`). Build it once with `node scripts/build-pdb-table.js` |
-| `--checkcif [file.cif ...]` | **Validate CIF file(s)** with the checkCIF/PLATON test suite (the `checkcif` subpackage bundled in `checkcif/`). The CIF files are positional arguments (same slot `--hklin` uses); reports ALERTS grouped by level (A/B/C/G). Requires `npm install` once. See *CIF structure validation* below |
+| `--checkcif [file.cif ...]` | **Validate CIF file(s)** with the checkCIF/PLATON test suite (in `src/checkcif/`). The CIF files are positional arguments (same slot `--hklin` uses); reports ALERTS grouped by level (A/B/C/G). See *CIF structure validation* below |
 | `--html` | With `--checkcif`: emit a **self-contained HTML report** instead of text — the summary becomes an HTML table and each ALERT is collapsible; **clicking an alert expands its check.def explanation** |
 | `--htmlout <file>` | With `--checkcif`: write the HTML report to `<file>` (implies `--html`) |
 | `--rad` | **RADDOSE-style beam-damage analysis**: use each observation's rotation angle (PSI column) as the dose coordinate and compare the mean intensity recorded *late* in the scan with that recorded *early*, per resolution shell (R = ⟨I⟩_late/⟨I⟩_early; R < 1 = decayed). Needs input with a per-observation rotation angle (**unmerged XDS_ASCII** with a PSI column, or **Bruker P4P**, whose ω is the rotation angle); on other input it reports why it is not usable. The per-shell table is written to the consolidated report (`xrdspace.log`) |
@@ -374,11 +373,11 @@ Example output:
 ### CIF structure validation (`--checkcif`)
 
 Before submission, crystal-structure CIFs are validated with **checkCIF/PLATON**
-(Spek, *Acta Cryst.* E76, 1–11 (2020)). xrdspace bundles a JavaScript
-implementation of the suite as the **`checkcif`** subpackage (`checkcif/`),
+(Spek, *Acta Cryst.* E76, 1–11 (2020)). xrdspace ships a JavaScript
+implementation of the suite in **`src/checkcif/`**,
 driven by the 545 test definitions decoded from PLATON's `check.def`; the
 space-group dictionary is shared with xrdspace itself (single source of truth
-in `src/space-groups.js`). Run `npm install` once to link it.
+in `src/space-groups.js`). No install step — it is part of the source tree.
 
 ```sh
 node src/xrdspace.js --checkcif structure.cif          # one CIF
@@ -467,14 +466,14 @@ collapsible entry — **clicking an alert expands the check.def explanation**
 for that test (why it fires and what to do about it), using the browser's
 native `<details>`/`<summary>` toggling.
 
-The subpackage has its own test suite and CLI:
+The checkcif module has its own test suite and CLI:
 
 ```sh
 npm run test:checkcif                       # checkcif unit + end-to-end tests
-node checkcif/src/cli.js structure.cif      # checkcif's standalone CLI (--json, --html, --htmlout)
+node src/checkcif/cli.js structure.cif      # checkcif's standalone CLI (--json, --html, --htmlout)
 ```
 
-See `checkcif/README.md` for the reverse-engineering notes, the test-category
+See `src/checkcif/README.md` for the reverse-engineering notes, the test-category
 map (`_0xx` general, `_1xx` cell/symmetry, `_2xx` ADPs, `_3xx`–`_5xx` geometry,
 `_9xx` reflection data) and the implementation roadmap.
 

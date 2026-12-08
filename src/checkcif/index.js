@@ -3,7 +3,7 @@
 // CheckCIF is the primary API: a browser-safe class that validates a CIF
 // against the checkCIF/PLATON test suite (driven by check.def).
 //
-//   import { CheckCIF } from 'checkcif';
+//   import { CheckCIF } from './src/checkcif/index.js';
 //   const checker = new CheckCIF();
 //   const result = checker.validate(cifText);
 //   console.log(checker.renderReport(result, { fileName: 'structure.cif' }));
@@ -11,8 +11,8 @@
 //
 // The test suite metadata (test numbers, thresholds, message templates) is
 // embedded (see check-def-text.js), so this module works in the browser with
-// no filesystem access. Space-group data is imported from the host xrdspace
-// repository (see space-groups.js) and can be overridden via options.
+// no filesystem access. Space-group data is imported from the xrdspace source
+// tree (see space-groups.js) and can be overridden via options.
 
 import { parseCif } from './cif-parser.js';
 import { parseCheckDef, indexTests } from './checkdef.js';

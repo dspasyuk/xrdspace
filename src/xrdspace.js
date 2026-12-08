@@ -108,10 +108,9 @@ PDB space-group validation:
 
 CIF structure validation:
   --checkcif [file.cif ...]     Validate CIF file(s) with the checkCIF/PLATON
-                                test suite (the checkcif package bundled in
-                                checkcif/). Reports ALERTS grouped by level
-                                (A/B/C/G). Example: xrdspace --checkcif structure.cif
-                                Run "npm install" once to link the bundled package.
+                                test suite (src/checkcif/). Reports ALERTS
+                                grouped by level (A/B/C/G). Example:
+                                xrdspace --checkcif structure.cif
   --html                        With --checkcif: emit a self-contained HTML
                                 report; click an alert to expand its explanation.
   --htmlout <file>              With --checkcif: write the HTML report to <file>
@@ -879,13 +878,12 @@ async function main() {
     }
 
     // CIF validation mode: --checkcif [file.cif ...]
-    // Runs the checkCIF/PLATON structure-validation suite (the `checkcif`
-    // package bundled in checkcif/) on each given CIF file. The CIF files are
-    // the positional arguments (same slot --hklin uses), so both
+    // Runs the checkCIF/PLATON structure-validation suite (src/checkcif/) on
+    // each given CIF file. The CIF files are the positional arguments (same
+    // slot --hklin uses), so both
     //   xrdspace --checkcif structure.cif
     //   xrdspace --checkcif a.cif b.cif
-    // work. The checkcif import is lazy so a missing link only affects this
-    // mode, never the rest of the CLI.
+    // work. The import is lazy so checkcif only loads in this mode.
     if (args.checkcif) {
         const cifFiles = args.hklinFiles;
         if (!cifFiles.length) {
@@ -893,14 +891,7 @@ async function main() {
             console.error(HELP);
             process.exit(1);
         }
-        let CheckCIF;
-        try {
-            ({ CheckCIF } = await import('checkcif'));
-        } catch (e) {
-            console.error('xrdspace: --checkcif requires the "checkcif" package.');
-            console.error('  Run:  npm install   (links the bundled checkcif/ subpackage)');
-            process.exit(1);
-        }
+        const { CheckCIF } = await import('./checkcif/index.js');
         const checker = new CheckCIF();
         console.error(`checkcif: ${checker.testDefCount} test definitions loaded, ${checker.implementedTestCount} tests implemented`);
         for (const f of cifFiles) {

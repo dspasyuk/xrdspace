@@ -14,11 +14,11 @@ data/
 .DS_Store
 /test/
 
-# checkcif subpackage: the heavy PLATON reference sources and CIF fixtures are
-# not shipped (the tests skip missing fixtures gracefully). The check.def test
-# definitions live embedded in checkcif/src/check-def-text.js.
-checkcif/platon.f
-checkcif/publish*.cif
+# checkcif: the heavy PLATON reference sources and CIF fixtures are not
+# shipped (the tests skip missing fixtures gracefully). The check.def test
+# definitions live embedded in src/checkcif/check-def-text.js.
+src/checkcif/platon.f
+src/checkcif/publish*.cif
 
 # PLATON Fortran reference sources (reverse-engineering material, not shipped)
 platon/

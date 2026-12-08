@@ -9,15 +9,15 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { dirname } from 'node:path';
 
-import { parseCif, CIF_UNDEFINED } from '../src/cif-parser.js';
-import { parseCheckDef, indexTests } from '../src/checkdef.js';
-import { CHECK_DEF_TEXT } from '../src/check-def-text.js';
-import { CheckCIF } from '../src/index.js';
-import { resolveSpaceGroup } from '../src/space-groups.js';
-import { parseNumEsd } from '../src/model.js';
-import { renderMessage } from '../src/engine.js';
-import { renderSummaryPage, renderResultsSummary, renderReport } from '../src/report.js';
-import { renderHtmlReport } from '../src/html-report.js';
+import { parseCif, CIF_UNDEFINED } from '../cif-parser.js';
+import { parseCheckDef, indexTests } from '../checkdef.js';
+import { CHECK_DEF_TEXT } from '../check-def-text.js';
+import { CheckCIF } from '../index.js';
+import { resolveSpaceGroup } from '../space-groups.js';
+import { parseNumEsd } from '../model.js';
+import { renderMessage } from '../engine.js';
+import { renderSummaryPage, renderResultsSummary, renderReport } from '../report.js';
+import { renderHtmlReport } from '../html-report.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');

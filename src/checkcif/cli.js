@@ -2,8 +2,7 @@
 // checkcif — command-line validator.
 //
 // Usage:
-//   node checkcif.js <file.cif> [options]      (preferred — root entry)
-//   node src/cli.js  <file.cif> [options]      (legacy path)
+//   node src/checkcif/cli.js <file.cif> [options]
 //
 // Options:
 //   --json            emit JSON instead of text
@@ -14,7 +13,7 @@
 //   --checkdef <file> use an external check.def instead of the embedded one
 //   --help
 //
-// This module exports runCli(argv) so the root checkcif.js entry can reuse it.
+// This module exports runCli(argv) so other entry points can reuse it.
 // It also auto-runs when invoked directly as the main module.
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -43,7 +42,7 @@ function parseArgs(argv) {
 export function runCli(argv) {
     const args = parseArgs(argv);
     if (args.help || args.files.length === 0) {
-        console.log('Usage: node checkcif.js <file.cif> [...] [--json] [--html] [--htmlout file] [--level map.json] [--checkdef file]');
+        console.log('Usage: node src/checkcif/cli.js <file.cif> [...] [--json] [--html] [--htmlout file] [--level map.json] [--checkdef file]');
         return args.files.length === 0 ? 1 : 0;
     }
 

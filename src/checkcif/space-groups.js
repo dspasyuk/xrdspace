@@ -1,16 +1,16 @@
 // checkcif — space-group data provider.
 //
-// The space-group dictionary is imported live from the host xrdspace
-// repository (single source of truth): checkcif is a subpackage of xrdspace,
-// so this reaches ../src/space-groups.js two levels up. xrdspace/src/
-// space-groups.js is a pure data module (ES-module export), so this import
-// works in Node and in any browser bundler.
+// The space-group dictionary is imported live from the xrdspace source tree
+// (single source of truth): checkcif lives inside xrdspace's src/ tree, so
+// this reaches ../space-groups.js one level up. xrdspace's space-groups.js is
+// a pure data module (ES-module export), so this import works in Node and in
+// any browser bundler.
 //
 // If the xrdspace source is not available (e.g. a standalone browser build),
 // callers can inject their own table via setSpaceGroupProvider() / the
 // CheckCIF `spaceGroups` option.
 
-import SpaceGroupsData from '../../src/space-groups.js';
+import SpaceGroupsData from '../space-groups.js';
 
 let _sgData = null;
 let _byId = null;        // Map<number, sg[]>

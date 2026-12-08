@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Copyright (c) 2026 Denis Spasyuk. MIT License.
-// Integration tests for the bundled checkcif subpackage and the --checkcif
-// CLI mode. Self-contained: the CIF used for validation is generated inline,
-// so the test works without the (git-ignored) publish*.cif fixtures.
+// Integration tests for the checkcif modules (src/checkcif/) and the
+// --checkcif CLI mode. Self-contained: the CIF used for validation is
+// generated inline, so the test works without the (git-ignored) publish*.cif
+// fixtures.
 
 import { spawnSync } from 'node:child_process';
 import { writeFileSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
@@ -45,12 +46,12 @@ H1 H 0.3 0.3 0.3 1.0 0.02
 
 console.log('xrdspace checkcif integration tests');
 
-// --- the bundled package is linked and importable ---
+// --- the checkcif modules are importable ---
 
-console.log('package link');
+console.log('module import');
 let CheckCIF = null;
 try {
-    ({ CheckCIF } = await import('checkcif'));
+    ({ CheckCIF } = await import('../src/checkcif/index.js'));
 } catch (e) {
     check('import checkcif', false, e.message);
 }
@@ -63,7 +64,7 @@ if (CheckCIF) {
     // --- space-group dictionary is shared with xrdspace (single source) ---
 
     console.log('space-group sharing');
-    const { resolveSpaceGroup } = await import('checkcif/space-groups');
+    const { resolveSpaceGroup } = await import('../src/checkcif/space-groups.js');
     const sg14 = resolveSpaceGroup(14);
     check('resolve IT number 14', sg14 && sg14.hm === 'P 1 21/c 1', sg14 ? sg14.hm : 'null');
     const sgHm = resolveSpaceGroup('P 1 21/c 1');

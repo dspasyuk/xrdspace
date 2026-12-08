@@ -61,12 +61,12 @@ logic is a small JS function registered by test number.
 ## Architecture
 
 ```
-src/
+src/checkcif/
   cif-parser.js     tolerant CIF parser (loops, quotes, semicolon text, esds)
   checkdef.js       parses check.def into test definitions
   check-def-text.js embedded check.def text (browser-safe, single source)
   model.js          structure model: atoms, cell, space group, experimental
-  space-groups.js   space-group dictionary, imported live from xrdspace
+  space-groups.js   space-group dictionary, imported live from ../space-groups.js
   levels.js         ALERT level (A/B/C/G) calibration table
   engine.js         validation engine + message-template renderer
   alerts.js         Alert model + text/JSON report
@@ -77,13 +77,12 @@ src/
     helpers.js      shared test helpers
     general.js      _0xx tests (first batch)
     index.js        test registry
+    run-tests.js    zero-dependency test harness
   index.js          CheckCIF class (main API)
   cli.js            command-line validator
-tests/
-  run-tests.js      zero-dependency test harness
 ```
 
-All core modules are **browser-safe** (no `node:` imports). Only `src/cli.js`
+All core modules are **browser-safe** (no `node:` imports). Only `cli.js`
 uses Node APIs.
 
 ## Usage
@@ -92,7 +91,7 @@ uses Node APIs.
 
 ```js
 import { readFileSync } from 'node:fs';
-import { CheckCIF } from 'checkcif';
+import { CheckCIF } from './src/checkcif/index.js';   // from the repo root
 
 const checker = new CheckCIF();
 const result = checker.validate(readFileSync('structure.cif', 'utf8'));
@@ -112,34 +111,33 @@ console.log(result.alerts.toJSON());       // JSON
 CLI:
 
 ```
-node src/cli.js structure.cif [--json] [--html] [--htmlout file] [--level map.json] [--checkdef file]
+node src/checkcif/cli.js structure.cif [--json] [--html] [--htmlout file] [--level map.json] [--checkdef file]
 ```
 
 ### Browser
 
 ```js
-import { CheckCIF } from 'checkcif';
+import { CheckCIF } from './src/checkcif/index.js';
 const checker = new CheckCIF();          // check.def is embedded
 const { alerts } = checker.validate(cifText);
 ```
 
-The space-group dictionary is imported from the host `xrdspace` repository
-(`../../src/space-groups.js` — checkcif lives inside the xrdspace repo as the
-`checkcif/` subpackage). For a standalone browser bundle, either bundle that
-module or inject your own table via `new CheckCIF({ spaceGroupProvider })`.
+The space-group dictionary is imported from the xrdspace source tree
+(`../space-groups.js` — checkcif lives inside `src/`). For a standalone
+browser bundle, either bundle that module or inject your own table via
+`new CheckCIF({ spaceGroupProvider })`.
 
 ## Integration with xrdspace
 
-checkcif is a subpackage of the xrdspace repository (`checkcif/`). xrdspace's
-`package.json` links it with `"checkcif": "file:./checkcif"`, so after
-`npm install` in the repo root, `import { CheckCIF } from 'checkcif'` works
-and `xrdspace --checkcif structure.cif` runs the validation suite.
+checkcif lives inside the xrdspace source tree (`src/checkcif/`) — no separate
+package, no install step. `xrdspace --checkcif structure.cif` imports it
+directly (`src/xrdspace.js` lazy-imports `./checkcif/index.js`), and
+`src/checkcif/cli.js` works as a standalone validator.
 
-`src/space-groups.js` imports the 230-space-group dictionary directly from
-`xrdspace/src/space-groups.js` (single source of truth). A one-line
-`export default` was added to that file (and xrdspace's `vm`-based loader made
-tolerant of it) so the data can be consumed as a plain ES module in both Node
-and the browser.
+`space-groups.js` imports the 530-space-group dictionary directly from
+`src/space-groups.js` (single source of truth). That file is a plain ES module
+(default-exported array), so the data can be consumed in both Node and the
+browser.
 
 ## Roadmap
 
