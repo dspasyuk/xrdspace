@@ -9,7 +9,7 @@
 
 import { makeAlert, renderMessage } from '../engine.js';
 import { levelFor } from '../levels.js';
-import { hasValue, getTag, getNum } from './helpers.js';
+import { hasValue, getTag, getNum, getProgramId } from './helpers.js';
 import { parseNumEsd, cellVolume } from '../model.js';
 
 function alert(ctx, msg, extra = {}) {
@@ -240,11 +240,27 @@ const test_185 = makeMissingDatumTest('_cell_measurement_theta_max');
 const test_197 = makeMissingDatumTest('_cell_measurement_temperature');
 const test_198 = makeMissingDatumTest('_diffrn_ambient_temperature');
 
-// _199: reported _cell_measurement_temperature (informational).
+// _199: reported _cell_measurement_temperature is a suspicious default.
+//
+// PLATON (platon.f 83054-83068): for non-CSD, non-powder data, fires when
+// _cell_measurement_temperature (IPR(261); sentinel -999999 when absent) is
+// present and equals a suspicious value — < 2 K, 293 K or 273 K. Level: G when
+// the value is almost certainly a room-temperature default (ambient temperature
+// missing/'?'/273 K, or a non-SHELXL-97 program reporting 293 K), otherwise C.
+// The temperature is carried in the message via $I.
 function test_199(ctx) {
-    const v = getNum(ctx.model, '_cell_measurement_temperature');
-    if (v == null) return null;
-    return [alert(ctx, undefined, { i: v })];
+    const m = ctx.model;
+    const tempRaw = getNum(m, '_cell_measurement_temperature');   // IPR(261)
+    const temp = tempRaw == null ? -999999 : Math.round(tempRaw);
+    if (temp === -999999) return null;
+    if (!(temp < 2 || temp === 293 || temp === 273)) return null;
+    const ambRaw = getNum(m, '_diffrn_ambient_temperature');      // IPR(310)
+    const amb = ambRaw == null ? -999999 : Math.round(ambRaw);
+    let yunk = 0.5;
+    if (Math.abs(amb) < 2 || amb === 273) yunk = -999;
+    if (getProgramId(m) !== 1 && temp === 293) yunk = -999;       // IPR(725) /= 1
+    const level = yunk === -999 ? 'G' : 'C';
+    return [alert(ctx, undefined, { i: temp, level })];
 }
 
 // ---------------------------------------------------------------------------

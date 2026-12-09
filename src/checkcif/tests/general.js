@@ -8,7 +8,8 @@
 
 import { makeAlert, renderMessage } from '../engine.js';
 import { levelFor } from '../levels.js';
-import { hasTag, hasValue, getTag, getNum, countAtoms, parseFormula, formulaDiff } from './helpers.js';
+import { hasTag, hasValue, getTag, getNum, countAtoms, parseFormula, formulaDiff,
+    squeezeCode, getProgramId, hasFcf, hasFabFile, reportedFabChecksum, computeFabChecksum } from './helpers.js';
 
 const AVOGADRO = 6.02214076e23;
 
@@ -64,7 +65,32 @@ function makeMissingTagTest(tag) {
 }
 const test_012 = makeMissingTagTest('_shelx_res_checksum');
 const test_013 = makeMissingTagTest('_shelx_hkl_checksum');
-const test_014 = makeMissingTagTest('_shelx_fab_checksum');
+
+// _014: Missing/inconsistent _shelx_fab_checksum.
+//
+// PLATON (platon.f 83535-83549): gated on IPR(651) /= 12 (not mask+ABIN) and
+// refinement program SHELXL-20xx (IPR(725)==2) or OLEX2 without FCF
+// (IPR(725)==8 .AND. IPR(666)==0). Fires when a _shelx_fab_file is present but
+// no checksum is reported ('No'), or when the reported checksum disagrees with
+// the checksum computed from the embedded fab block ('N.O.K.'). VAL1 is always
+// the -999 sentinel -> level G.
+function test_014(ctx) {
+    const m = ctx.model;
+    if (squeezeCode(m) === 12) return null;            // IPR(651) /= 12
+    const prog = getProgramId(m);                      // IPR(725)
+    if (!(prog === 2 || (prog === 8 && !hasFcf(m)))) return null;
+    const rep = reportedFabChecksum(m);                // IPR(679)
+    const calcRaw = computeFabChecksum(m);             // IPR(723), null when no fab
+    const calc = calcRaw == null ? 0 : calcRaw;
+    let nq4 = '       ';
+    if (hasFabFile(m) && rep < 0) {                    // IPR(665)/=0 .AND. IPR(679)<0
+        nq4 = 'No     ';
+    } else if (rep > 0 || calc > 0) {                  // IPR(679)>0 .OR. IPR(723)>0
+        if (calc !== rep) nq4 = 'N.O.K. ';             // IPR(723) /= IPR(679)
+    }
+    if (nq4 === '       ') return null;
+    return [alert(ctx, undefined, { level: 'G', a: nq4.trim() })];
+}
 
 // ---------------------------------------------------------------------------
 // Restraint / flag counting tests
@@ -260,6 +286,19 @@ function test_030(ctx) {
 }
 
 // _035: No _chemical_absolute_configuration info given.
+//
+// Full source gate (platon.f 36066-36080) needs IPR(583) > 0 — at least one
+// atom with determinable S/R chirality — plus a chiral space group (CHSG='C'),
+// CIF mode and X-ray radiation; stereocentre detection needs the molecular/bond
+// engine (Batch C). (The 2026 parser fills CCIF(17) only when NW > 2, so a bare
+// '?' stays blank and the 2026 source would not fire — but the reference
+// checkCIF server does, on F385.)
+//
+// Batch A placeholder: fire whenever the tag is missing/'?' (chiral-agnostic).
+// This reproduces the reference report on F385 (a true positive) and over-fires
+// on structures with no determinable stereocentres (DE2AS_a); Batch C adds the
+// IPR(583) gate. Suppressing instead would drop F385's true B alert — a worse
+// (false-negative) error for a validation report.
 function test_035(ctx) {
     const { model } = ctx;
     if (!hasValue(model, '_chemical_absolute_configuration')) return [alert(ctx)];

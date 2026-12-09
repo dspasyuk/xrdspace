@@ -12,7 +12,8 @@
 
 import { makeAlert, renderMessage } from '../engine.js';
 import { levelFor } from '../levels.js';
-import { hasValue, getTag, getNum, parseFormula } from './helpers.js';
+import { hasValue, getTag, getNum, parseFormula,
+    absorptMethodCode, getTransmissionMax, getTransmissionMin, squeezeCode, hasFabFile } from './helpers.js';
 
 const AVOGADRO = 6.02214076e23;
 
@@ -149,9 +150,14 @@ function test_015(ctx) {
     return null;
 }
 
-// _016: no _shelx_fab_file record.
+// _016: No _shelx_fab_file record in a SHELXL20xy CIF.
+//
+// PLATON (platon.f 83550-83552): fires only when there is no _shelx_fab_file
+// (IPR(665)==0) AND a SQUEEZE/MASK+ABIN context is present (IPR(651) > 10,
+// i.e. code 11 or 12). Normal (non-solvent) refinements stay silent.
 function test_016(ctx) {
-    if (!hasValue(ctx.model, '_shelx_fab_file')) return [alert(ctx)];
+    const m = ctx.model;
+    if (!hasFabFile(m) && squeezeCode(m) > 10) return [alert(ctx)];
     return null;
 }
 
@@ -199,18 +205,21 @@ const test_055 = (ctx) => {
 };
 
 // _058/_059: transmission factor max/min missing.
+//
+// PLATON (platon.f 83108-83117): these are checked only when a real
+// absorption-correction method is reported (IPR(485) > 0). When the method is
+// '?' or absent (IPR(485) < 0) PLAT052 fires instead, so 058/059 stay silent.
+// PAR(306)/PAR(307) default to the 999999 sentinel meaning "not reported".
 function test_058(ctx) {
     const m = ctx.model;
-    const has = hasValue(m, '_exptl_transmission_factor_max')
-        || hasValue(m, '_exptl_absorpt_correction_t_max');
-    if (!has) return [alert(ctx)];
+    if (absorptMethodCode(m) <= 0) return null;   // IPR(485) > 0 required
+    if (getTransmissionMax(m) == null) return [alert(ctx)];
     return null;
 }
 function test_059(ctx) {
     const m = ctx.model;
-    const has = hasValue(m, '_exptl_transmission_factor_min')
-        || hasValue(m, '_exptl_absorpt_correction_t_min');
-    if (!has) return [alert(ctx)];
+    if (absorptMethodCode(m) <= 0) return null;
+    if (getTransmissionMin(m) == null) return [alert(ctx)];
     return null;
 }
 
@@ -408,16 +417,19 @@ function test_073(ctx) {
     return null;
 }
 
-// _079: no H-atoms, but hydrogen treatment reported.
+// _079: No H-atoms, but _hydrogen_treatment reported as 'mixed'.
+//
+// PLATON (platon.f 83266-83271): fires only when the structure contains no
+// H-atoms (IPR(484) <= 0) AND _refine_ls_hydrogen_treatment is exactly 'mixed'
+// (CCIF(13)). Other treatment values (e.g. 'undef') stay silent.
 function test_079(ctx) {
     const { model } = ctx;
     const nH = (model.elementCounts()['H'] || 0);
-    if (nH > 0) return null;
+    if (nH > 0) return null;                       // IPR(484) > 0 -> skip
     const treat = getTag(model, '_refine_ls_hydrogen_treatment');
     if (treat === undefined || treat === null) return null;
-    const t = String(treat).trim().toLowerCase();
-    if (t === 'none' || t === 'no' || t === '.' || t === '') return null;
-    return [alert(ctx)];
+    if (String(treat).trim().toLowerCase() !== 'mixed') return null;
+    return [alert(ctx, undefined, { a: 'mixed' })];
 }
 
 // _074: occupancy = 0.0 for some atoms.
@@ -513,13 +525,12 @@ function test_021(ctx) {
 }
 
 // _022: ratio unique/expected reflections too low.
+//
+// DISABLED: PLATON-2026 contains no `CALL PLA236 (22, ...)` — the completeness
+// block (platon.f 83640-83660) computes RTEST but never records an alert, so
+// PLAT022 can never fire (the check.def entry is vestigial). The reference
+// checkCIF server is likewise silent. Kept as a no-op for documentation.
 function test_022(ctx) {
-    const { model } = ctx;
-    const unique = getNum(model, '_reflns_number_total');
-    const exp = expectedReflections(model);
-    if (unique == null || exp == null || exp <= 0) return null;
-    const ratio = unique / exp;
-    if (ratio < 0.5) return [alert(ctx, undefined, { f: ratio })];
     return null;
 }
 

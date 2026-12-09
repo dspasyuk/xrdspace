@@ -165,10 +165,12 @@ function test_311(ctx) {
 
 // ---------------------------------------------------------------------------
 // _313: Oxygen with three covalent bonds (rare). Per atom.
-// PLATON gates: full occupancy (IDS1==10000) and max bond distance < 1.6 Å.
-// PLATON notes H3O+ (oxonium/hydroxonium) exceptions: an O bonded to three
-// hydrogens does not fire (the reference report for publish (1).cif contains
-// such a group and does not fire PLAT313).
+// PLATON (platon.f 32523-32560): the O-atom block fires only for EXACTLY three
+// connections (INC == 3; there is no INC >= 4 branch), gated on full occupancy
+// (IDS1 == 10000) and max bond distance < 1.6 Å (DISTM). PLATON diverts the
+// metal-O-H2 (water-ligand) case to PLAT314 instead; we keep the calibrated
+// H3O+ (oxonium) exclusion from the publish (1).cif reference report. Refine
+// the M-O-H2 diversion in Batch C (needs metal detection).
 // ---------------------------------------------------------------------------
 function test_313(ctx) {
     const geo = getGeometry(ctx.model);
@@ -178,7 +180,7 @@ function test_313(ctx) {
         if (a.element !== 'O') continue;
         if (!isFullOccupancy(a)) continue;
         const st = neighbourStats(geo, i);
-        if (st.total < 3) continue;
+        if (st.total !== 3) continue;            // PLATON INC == 3 (exactly)
         // max bond distance must be < 1.6 Å (PLATON DISTM gate)
         let distMax = 0;
         for (const nb of st.list) if (nb.dist > distMax) distMax = nb.dist;
@@ -197,10 +199,13 @@ function test_313(ctx) {
 
 // ---------------------------------------------------------------------------
 // _315: Singly Bonded Carbon Detected (H-atoms missing). Per atom: C with
-// exactly one connection.
+// exactly one connection. PLATON (platon.f 32410-32420) gates on IPR(484) > 0
+// — the structure must contain H-atoms — so a H-free CIF never fires this.
 // ---------------------------------------------------------------------------
 function test_315(ctx) {
     const geo = getGeometry(ctx.model);
+    const nH = (ctx.model.elementCounts()['H'] || 0);
+    if (nH === 0) return null;                   // IPR(484) > 0 required
     const out = [];
     for (let i = 0; i < geo.atoms.length; i++) {
         if (geo.atoms[i].element !== 'C') continue;
