@@ -45,6 +45,10 @@ const CALIBRATED_LEVELS = {
     // From DE2AS_a.cif via checkcif.iucr.org (genuine PLATON), 2026-12:
     41: 'C', 52: 'C', 53: 'C', 54: 'C', 55: 'C', 68: 'C', 85: 'C',
     87: 'C', 97: 'C', 98: 'C', 309: 'C',
+    // Reflection tests (DE2AS_a via checkcif.iucr.org, 2026-12): PLAT907
+    // (Flack x > 0.5) fires at C there even though its check.def type is 2
+    // (which the heuristic would map to B).
+    907: 'C',
     // From F385.cif via checkcif.iucr.org (genuine PLATON), 2026-12:
     767: 'C',
     // --- level G (general info) ---
@@ -53,6 +57,9 @@ const CALIBRATED_LEVELS = {
     302: 'G', 414: 'G', 793: 'G', 860: 'G', 899: 'G', 909: 'G', 960: 'G',
     // From DE2AS_a.cif via checkcif.iucr.org (genuine PLATON), 2026-12:
     32: 'G', 40: 'G', 45: 'G', 49: 'G', 92: 'G', 180: 'G', 199: 'G', 200: 'G',
+    // Reflection tests: PLAT941 (average HKL multiplicity) fires at G on both
+    // F385 (3.3) and DE2AS_a (1.3) despite its check.def type 3 (heuristic C).
+    941: 'G',
     // From F385.cif via checkcif.iucr.org (genuine PLATON), 2026-12:
     883: 'G',
     // (data-dependent) 410 fires as both C and G in the reference report

@@ -18,6 +18,7 @@ import { parseNumEsd } from '../model.js';
 import { renderMessage } from '../engine.js';
 import { renderSummaryPage, renderResultsSummary, renderReport } from '../report.js';
 import { renderHtmlReport } from '../html-report.js';
+import { getReflections } from '../reflections.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
@@ -367,6 +368,80 @@ section('end-to-end validation');
         ok(model.atoms.length > 0, `e2e: atoms parsed (${model.atoms.length})`);
         ok(model.spaceGroup.number === 2, `e2e: space group resolved (P -1)`);
     }
+}
+
+// ---------------------------------------------------------------------------
+section('reflection (FCF) analysis');
+{
+    // A minimal P1 CIF with a small embedded SHELX hkl list, enough to exercise
+    // the reflection parser and the _907/_941/_992 tests.
+    const hkl = [
+        '  -1   0   0 100.0  10.0   1',
+        '   1   0   0 110.0  10.0   1',   // Friedel partner of -1 0 0
+        '  -1   0   0 105.0  10.0   1',   // duplicate measurement
+        '   0   1   0   5.0   10.0   1',  // unobserved (F2 < 2 sigma)
+        '   1   1   1 200.0  10.0   1',
+        '  -1  -1  -1 210.0  10.0   1',   // Friedel partner of 1 1 1
+    ].join('\n');
+    const cif = `data_refl_test
+_cell_length_a 10.0
+_cell_length_b 10.0
+_cell_length_c 10.0
+_cell_angle_alpha 90.0
+_cell_angle_beta 90.0
+_cell_angle_gamma 90.0
+_space_group_name_H-M 'P 1'
+_space_group_IT_number 1
+_refine_ls_abs_structure_Flack 0.7(4)
+_reflns_number_gt 3
+loop_
+_atom_site_label
+_atom_site_type_symbol
+_atom_site_fract_x
+_atom_site_fract_y
+_atom_site_fract_z
+_atom_site_occupancy
+_atom_site_U_iso_or_equiv
+C1 C 0.1 0.1 0.1 1.0 0.02
+_shelx_hkl_file
+;
+${hkl}
+;
+`;
+    const checker = new CheckCIF();
+    const { alerts, model } = checker.validate(cif);
+    const ids = new Set(alerts.alerts.map(a => a.num));
+
+    // _907: Flack 0.7 > 0.5 -> fires at C
+    const a907 = alerts.alerts.find(a => a.num === 907);
+    ok(!!a907, 'refl: _907 fires for Flack > 0.5');
+    ok(a907 && a907.level === 'C', 'refl: _907 level C (calibrated)');
+
+    // _941: 6 rows / 3 Friedel families = 2.0 multiplicity (< 5) -> fires at G
+    const a941 = alerts.alerts.find(a => a.num === 941);
+    ok(!!a941, 'refl: _941 fires for low multiplicity');
+    ok(a941 && a941.level === 'G', 'refl: _941 level G (calibrated)');
+    ok(a941 && /2(\.0)?\s*Low/.test(a941.msg), 'refl: _941 reports multiplicity 2');
+
+    // _992: reported gt=3 vs observed-unique (F2>2sig): -1 0 0, 1 0 0, 1 1 1,
+    // -1 -1 -1 are observed (4 unique) -> diff 1 -> fires at G
+    const a992 = alerts.alerts.find(a => a.num === 992);
+    ok(!!a992, 'refl: _992 fires when gt differs');
+    ok(a992 && a992.level === 'G', 'refl: _992 level G');
+
+    // reflection analyser memoizes and computes Friedel families correctly
+    const refl = getReflections(model);
+    ok(refl && refl.totalRows === 6, 'refl: parser counts 6 rows');
+    ok(refl && refl.uniqueCount === 5, 'refl: 5 unique (h,k,l)');
+    ok(refl && refl.friedelFamilyCount === 3, 'refl: 3 Friedel families');
+    ok(refl && Math.abs(refl.multiplicity - 2.0) < 1e-9, 'refl: multiplicity = 6/3 = 2');
+
+    // no hkl data -> getReflections returns null, tests stay silent
+    const cifNoHkl = cif.replace(/_shelx_hkl_file[\s\S]*?\n;\n/, '');
+    const r2 = checker.validate(cifNoHkl);
+    const ids2 = new Set(r2.alerts.alerts.map(a => a.num));
+    ok(!ids2.has(941), 'refl: _941 silent without hkl data');
+    ok(!ids2.has(992), 'refl: _992 silent without hkl data');
 }
 
 // ---------------------------------------------------------------------------
