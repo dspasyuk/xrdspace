@@ -218,6 +218,58 @@ iframe.html-preview {
   margin-top: 0.5rem;
 }
 
+/* --- full-page checkCIF report viewer --- */
+
+.report-area { margin-top: 0.4rem; }
+
+.report-toolbar { align-items: center; row-gap: 0.5rem; }
+.report-toolbar .spacer { flex: 1 1 auto; }
+
+.file-select {
+  font: inherit;
+  color: var(--text);
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  max-width: 18rem;
+  cursor: pointer;
+}
+.file-select:hover { border-color: var(--accent); }
+
+iframe.report-frame {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 13rem);
+  min-height: 34rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+
+/* Full-page mode: the report frame covers the whole viewport. */
+iframe.report-frame.fs-report {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  width: 100vw;
+  height: 100vh;
+  border: 0;
+  border-radius: 0;
+}
+body.fs-active { overflow: hidden; }
+
+.fs-close {
+  position: fixed;
+  top: 0.7rem;
+  right: 0.9rem;
+  z-index: 1001;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+.fs-close:hover { border-color: var(--accent); }
+
 /* --- tables --- */
 
 table.data {
