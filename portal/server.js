@@ -70,7 +70,6 @@ app.get('/api/health', (_req, res) => {
         ok: true,
         xrdspace: xrPkg.version,
         demo: hasDemo,
-        node: process.version,
     });
 });
 

@@ -65,8 +65,6 @@ function renderHome(view) {
             info.append(
                 el('div', { class: 'factgrid' },
                     fact('xrdspace engine', `v${health.xrdspace}`),
-                    fact('Node.js (server)', health.node),
-                    fact('Compute location', 'browser (Web Workers)'),
                 ),
                 health.demo ? el('p', {}, el('a', { href: '/demo/', style: 'color:var(--accent)' }, 'Open the interactive 3D walkthrough →')) : null,
             );
