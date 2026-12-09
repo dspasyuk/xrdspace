@@ -393,7 +393,7 @@ _cell_angle_gamma 90.0
 _space_group_name_H-M 'P 1'
 _space_group_IT_number 1
 _refine_ls_abs_structure_Flack 0.7(4)
-_reflns_number_gt 3
+_reflns_number_gt 1
 loop_
 _atom_site_label
 _atom_site_type_symbol
@@ -423,11 +423,19 @@ ${hkl}
     ok(a941 && a941.level === 'G', 'refl: _941 level G (calibrated)');
     ok(a941 && /2(\.0)?\s*Low/.test(a941.msg), 'refl: _941 reports multiplicity 2');
 
-    // _992: reported gt=3 vs observed-unique (F2>2sig): -1 0 0, 1 0 0, 1 1 1,
-    // -1 -1 -1 are observed (4 unique) -> diff 1 -> fires at G
+    // _992: reported gt=1 vs observed-unique (F2>2sig): -1 0 0, 1 0 0, 1 1 1,
+    // -1 -1 -1 are observed (4 unique) -> diff = 1-4 = -3, |diff|>1 -> fires at G
     const a992 = alerts.alerts.find(a => a.num === 992);
     ok(!!a992, 'refl: _992 fires when gt differs');
     ok(a992 && a992.level === 'G', 'refl: _992 level G');
+
+    // _992 threshold: PLATON fires only when |diff| > 1 (platon.f line 57318).
+    // With reported gt=4 (diff = 4-4 = 0) it must stay silent.
+    {
+        const cifDiff0 = cif.replace('_reflns_number_gt 1', '_reflns_number_gt 4');
+        const rDiff0 = checker.validate(cifDiff0);
+        ok(!rDiff0.alerts.alerts.some(a => a.num === 992), 'refl: _992 silent when |diff| <= 1');
+    }
 
     // reflection analyser memoizes and computes Friedel families correctly
     const refl = getReflections(model);

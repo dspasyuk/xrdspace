@@ -62,9 +62,11 @@ function test_941(ctx) {
 // ---------------------------------------------------------------------------
 // _992: Reported _reflns_number_gt differs from the actual observed count.
 //
-// Compares the CIF-reported _reflns_number_gt against the count of unique
-// reflections with F² > 2σ derived from the embedded hkl list. Fires when the
-// absolute difference exceeds the check.def thresholds (crit [10,100,999]).
+// PLATON (platon.f line 57315-57322) computes
+//     YUNK = reported _reflns_number_gt  -  FCF-actual observed count
+// and fires only when |YUNK| > 1.0 (strictly). The FCF-actual count is the
+// number of merged reflections with I > n·σ(I); we approximate it with the
+// unique-reflection count having F² > 2σ from the embedded hkl list.
 // Calibrated G (F385 diff 2, DE2AS_a diff 31 — both G in reference reports).
 // ---------------------------------------------------------------------------
 function test_992(ctx) {
@@ -72,11 +74,9 @@ function test_992(ctx) {
     if (!refl) return null;
     const reported = getNum(ctx.model, '_reflns_number_gt');
     if (reported == null) return null;
-    const diff = Math.abs(reported - refl.observedUnique);
-    // crit [10,100,999]: value > 10 -> A, > 100 -> B, else fires (G here).
-    // Both references fire at G (diffs 2 and 31), so we emit at the calibrated
-    // level whenever there is a non-trivial discrepancy.
-    if (diff > 0) return [alert(ctx, { i: Math.round(diff) })];
+    const diff = reported - refl.observedUnique;
+    // PLATON fires only when |diff| > 1 (platon.f: IF (ABS(YUNK) > 1.0 ...)).
+    if (Math.abs(diff) > 1) return [alert(ctx, { i: Math.round(diff) })];
     return null;
 }
 
