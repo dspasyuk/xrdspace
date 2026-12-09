@@ -34,3 +34,7 @@ test.html
 # diagnostic scripts with machine-specific paths). Not product code; the
 # reverse-engineered knowledge lives in the src/checkcif code comments.
 .opencode/
+
+# Interactive 3D demo (local development artifact, not shipped; served via
+# `npm run demo` / scripts/serve-demo.js from the repo root).
+demo/
