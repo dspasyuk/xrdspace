@@ -29,3 +29,8 @@ platon/
 
 # generated checkCIF reports (scratch output)
 test.html
+
+# OpenCode workspace-local session state (checkCIF/PLATON integration skill +
+# diagnostic scripts with machine-specific paths). Not product code; the
+# reverse-engineered knowledge lives in the src/checkcif code comments.
+.opencode/

@@ -349,6 +349,17 @@ function test_033(ctx) {
 }
 
 // _049: calculated density less than 1.0 g cm-3.
+//
+// Source gate (platon.f 35916-35924): fire when the calculated density
+// PAR(160) < 1.0 (suppressed under SQUEEZE, IPR(651)). We compute
+// rho = Z*MW/V, which reproduces the reported _exptl_crystal_density_diffrn
+// exactly on the references.
+//
+// WARNING — do not "fix" this to match the checkcif.iucr.org GT: the GT for
+// PLAT049 is INVERTED. It is silent on F385 (rho = 0.852 < 1.0, should fire)
+// and fires on DE2AS_a (rho = 1.635 >= 1.0, should not). Our computed densities
+// match the CIF-reported values to 3 decimals, so the source-faithful behaviour
+// here is correct and the web GT entry is wrong.
 function test_049(ctx) {
     const { model } = ctx;
     const mw = model.formulaWeight ?? model.computeFormulaWeight();
