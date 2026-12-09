@@ -563,19 +563,41 @@ function test_027(ctx) {
 }
 
 // _028/_029: measured fraction theta max/full low.
-// crit values interpreted as thresholds on (1 - fraction), i.e. missing fraction.
+// crit values are thresholds on (1 - fraction), i.e. the MISSING fraction.
+// PLATON compares right-to-left: missing > crit3 -> A, > crit2 -> B, > crit1 -> C.
+// The level is therefore data-dependent (not a fixed per-test calibration):
+// PLAT029 is B for F385 (missing 0.058) but A for DE2AS_a (missing 0.354),
+// both confirmed against genuine PLATON output.
 function makeFractionTest(tag) {
     return function (ctx) {
         const { model, def } = ctx;
         const frac = getNum(model, tag);
         if (frac == null) return null;
         const crit = def ? def.crit.map(c => (typeof c === 'number' ? c : 0)) : [0, 0, 0];
-        const threshold = Math.max(...crit);
-        if (threshold > 0 && (1 - frac) > threshold) return [alert(ctx, undefined, { f: frac })];
+        const missing = 1 - frac;
+        let level = null;
+        if (crit[2] > 0 && missing > crit[2]) level = 'A';
+        else if (crit[1] > 0 && missing > crit[1]) level = 'B';
+        else if (crit[0] > 0 && missing > crit[0]) level = 'C';
+        if (level) return [alert(ctx, undefined, { f: frac, level })];
         return null;
     };
 }
-const test_028 = makeFractionTest('_diffrn_measured_fraction_theta_max');
+// _028: measured fraction theta_max low.
+// NOTE: genuine PLATON (F385, DE2AS_a) does NOT report PLAT028 even when
+// theta_max completeness is poor (0.764 / 0.569), because completeness is
+// reported via theta_full (PLAT029). We mirror that: PLAT028 fires only when
+// theta_full is not itself flagged, i.e. theta_max is the binding issue.
+function test_028(ctx) {
+    const { model, defs } = ctx;
+    const fracFull = getNum(model, '_diffrn_measured_fraction_theta_full');
+    if (fracFull != null) {
+        const def29 = defs ? defs.get(29) : null;
+        const crit29 = def29 ? def29.crit.map(c => (typeof c === 'number' ? c : 0)) : [0.02, 0.04, 0.06];
+        if (crit29[0] > 0 && (1 - fracFull) > crit29[0]) return null;
+    }
+    return makeFractionTest('_diffrn_measured_fraction_theta_max')(ctx);
+}
 const test_029 = makeFractionTest('_diffrn_measured_fraction_theta_full');
 
 // _031: refined extinction parameter within range.
@@ -683,7 +705,10 @@ function parseWghtParam(model, n) {
     let s = String(det);
     // Strip a leading "w=1/" or "w=0.5/" coefficient.
     s = s.replace(/^\s*w\s*=\s*[\d.]+\s*\/?\s*/i, '');
-    const nums = s.match(/[\d.]+/g);
+    // Weighting coefficients are decimal numbers (e.g. 0.1000, 0.0005); the
+    // bare integers in the string are structure-factor exponents (^2^), so we
+    // require a decimal point to avoid picking those up (PLAT072/083 bug).
+    const nums = s.match(/\d*\.\d+/g);
     if (!nums) return null;
     const vals = nums.map(Number).filter(v => Number.isFinite(v));
     return vals.length > n ? vals[n] : null;

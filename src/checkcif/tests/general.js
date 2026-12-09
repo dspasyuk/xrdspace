@@ -231,7 +231,10 @@ function test_018(ctx) {
     const max = getNum(model, '_diffrn_measured_fraction_theta_max');
     const full = getNum(model, '_diffrn_measured_fraction_theta_full');
     if (max == null || full == null) return null;
-    if (Math.abs(max - full) > 1e-9) return [alert(ctx, undefined, { value: max - full, f: max - full })];
+    // PLATON flags only the anomalous ordering theta_max > theta_full. The
+    // normal case theta_max < theta_full (F385: 0.764<0.942, DE2AS_a:
+    // 0.569<0.646) is NOT alerted — confirmed against genuine PLATON output.
+    if (max > full + 1e-9) return [alert(ctx, undefined, { value: max - full, f: max - full })];
     return null;
 }
 

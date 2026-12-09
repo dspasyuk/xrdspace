@@ -10,6 +10,7 @@ import { cellSymTests } from './cellsym.js';
 import { cellsym2Tests } from './cellsym2.js';
 import { adpTests } from './adp.js';
 import { intraGeomTests } from './intrageom.js';
+import { variaTests } from './varia.js';
 
 export function buildRegistry() {
     const reg = new Map();
@@ -20,9 +21,10 @@ export function buildRegistry() {
     for (const [num, fn] of cellsym2Tests) reg.set(num, fn);
     for (const [num, fn] of adpTests) reg.set(num, fn);
     for (const [num, fn] of intraGeomTests) reg.set(num, fn);
+    for (const [num, fn] of variaTests) reg.set(num, fn);
     // Future categories:
     // ... etc
     return reg;
 }
 
-export { generalTests, general2Tests, general3Tests, cellSymTests, cellsym2Tests, adpTests, intraGeomTests };
+export { generalTests, general2Tests, general3Tests, cellSymTests, cellsym2Tests, adpTests, intraGeomTests, variaTests };
