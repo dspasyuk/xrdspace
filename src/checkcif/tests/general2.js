@@ -12,8 +12,10 @@
 
 import { makeAlert, renderMessage } from '../engine.js';
 import { levelFor } from '../levels.js';
+import { atomicNumber } from '../model.js';
 import { hasValue, getTag, getNum, parseFormula,
-    absorptMethodCode, getTransmissionMax, getTransmissionMin, squeezeCode, hasFabFile } from './helpers.js';
+    absorptMethodCode, getTransmissionMax, getTransmissionMin, squeezeCode, hasFabFile,
+    hasSqueezeContext } from './helpers.js';
 
 const AVOGADRO = 6.02214076e23;
 
@@ -381,28 +383,40 @@ function test_067(ctx) {
 }
 
 // _068: reported F000 differs from calculated (or missing).
-// NOTE: conventions vary — some files report F000 per formula unit (ΣZ),
-// others per unit cell (Z·ΣZ). We accept either.
+//
+// PLATON (platon.f 83123-83136) compares the reported _exptl_crystal_F_000
+// (PAR(324)) against the calculated F000 summed over the *atom list*:
+//     PAR(157) = SUM_i(occ_i * Z_i)            (platon.f 35864, electrons/atom)
+//     PAR(426) = SQRT(F000A^2 + F000B^2)       (alternative F000 from the
+//                                                scattering-factor sums incl.
+//                                                anomalous dispersion, 35839-35844)
+// and fires when BOTH |PAR(157)-PAR(324)| > 0.1 AND |PAR(426)-PAR(324)| > 0.1
+// (YUNK1/YUNK2). PAR(426) needs the full anomalous-scattering tables; because
+// f(0) = Z, F000A ~= PAR(157), so YUNK2 is approximated by YUNK1. Suppressed in
+// SQUEEZE/MASK contexts (IPR(651) > 0, platon.f 83127). Level: G when the
+// difference is < 1.0, else C (platon.f 83129-83133; C calibrated on both refs).
+// A missing reported F000 is treated as PAR(324) = 0 (the "(or Missing)" case).
 function test_068(ctx) {
     const { model } = ctx;
-    const rep = getNum(model, '_exptl_crystal_f_000');
-    if (rep == null) return [alert(ctx)];
-    // Calculated F000 = sum of electrons (atomic numbers) over the formula.
-    const counts = model.formula ? parseFormula(model.formula) : null;
-    if (!counts) return null;
+    if (hasSqueezeContext(model)) return null;
+    // PAR(157) = sum of occupancy * Z over the atom list.
     let sumZ = 0;
-    for (const [el, n] of Object.entries(counts)) {
-        const z = ATOMIC_NUMBER[el];
-        if (z != null) sumZ += z * n;
+    for (const a of model.atoms) {
+        const el = a.element ? String(a.element).replace(/^\d+/, '') : '';
+        if (!el) continue;
+        const z = el.toUpperCase() === 'D' ? 1 : (atomicNumber(el) ?? 0);
+        const occ = a.occupancy != null ? a.occupancy : 1;
+        sumZ += z * occ;
     }
-    if (sumZ <= 0) return null;
-    const candidates = [sumZ];
-    if (model.Z != null && model.Z > 0) candidates.push(model.Z * sumZ);
-    for (const calc of candidates) {
-        const rel = Math.abs(calc - rep) / rep;
-        if (rel <= 0.01) return null;
+    const rep = getNum(model, '_exptl_crystal_f_000') ?? 0;
+    if (sumZ <= 0 && rep <= 0) return null;
+    const diff = Math.abs(sumZ - rep);
+    if (diff > 0.1) {
+        const extra = {};
+        if (diff < 1.0) extra.level = 'G';   // platon.f 83129-83131
+        return [alert(ctx, undefined, extra)];
     }
-    return [alert(ctx, undefined, { f: rep })];
+    return null;
 }
 
 // _073: H-atoms refined, but hydrogen treatment reported as missing/'none'.
@@ -758,15 +772,23 @@ function test_084(ctx) {
 }
 
 // _085: SHELXL default weighting scheme is not optimized.
-// PROVISIONAL: fires only when weighting details are absent (clearly not
-// optimized/given). The exact "default scheme" signature needs calibration
-// against reference PLATON output.
+//
+// PLATON (platon.f 72108-72110 and 72215-72217) fires when the SHELXL weight
+// scheme is the unoptimized default: first parameter A = 0.1 and second
+// parameter B = 0  (platon.f: IF (PAR(493) == 0.1 .AND. PAR(494) == 0.0)).
+// PAR(493)/PAR(494) are parsed from _refine_ls_weighting_details, e.g.
+//   "w=1/[\s^2^(Fo^2^)+(0.1000P)^2^] where P=(Fo^2^+2Fc^2^)/3"  ->  A = 0.1,
+//   B absent (= 0). Both reference CIFs carry exactly this default, so the test
+//   fires on both (level C, calibrated). A missing/!parsed scheme stays silent
+//   (PLATON leaves PAR(493) at its sentinel, so the == 0.1 test fails).
 function test_085(ctx) {
     const { model } = ctx;
-    const det = getTag(model, '_refine_ls_weighting_details');
-    if (det === undefined || det === null) return [alert(ctx)];
-    const s = String(det).trim();
-    if (s === '' || s === '.' || s === '?') return [alert(ctx)];
+    const a = parseWghtParam(model, 0);
+    if (a == null) return null;
+    const b = parseWghtParam(model, 1);
+    if (Math.abs(a - 0.1) < 1e-9 && (b == null || Math.abs(b) < 1e-9)) {
+        return [alert(ctx)];
+    }
     return null;
 }
 

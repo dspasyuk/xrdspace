@@ -62,6 +62,14 @@ const CALIBRATED_LEVELS = {
     941: 'G',
     // From F385.cif via checkcif.iucr.org (genuine PLATON), 2026-12:
     883: 'G',
+    // Batch B (F385 + DE2AS_a via checkcif.iucr.org, genuine PLATON), 2026-12:
+    // PLAT965 (SHELXL weight optimisation not converged) fires at G on both.
+    965: 'G',
+    // PLAT152 (supplied vs calc volume s.u. differ) fires at G on F385.
+    152: 'G',
+    // PLAT007 (unrefined donor-H count) fires at G on F385 (2 riding N-H);
+    // DE2AS_a has no H and stays silent.
+    7: 'G',
     // (data-dependent) 410 fires as both C and G in the reference report
 };
 

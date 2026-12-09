@@ -12,7 +12,7 @@
 
 import { makeAlert, renderMessage } from '../engine.js';
 import { levelFor } from '../levels.js';
-import { getTag, getNum, hasValue } from './helpers.js';
+import { getTag, getNum, hasValue, parseResFile, getProgramId } from './helpers.js';
 import { getReflections } from '../reflections.js';
 
 function alert(ctx, extra = {}) {
@@ -81,11 +81,53 @@ function test_992(ctx) {
 }
 
 // ---------------------------------------------------------------------------
+// _965: SHELXL weight optimisation has not converged.
+//
+// PLATON (platon.f 82945-82959, WGHT parse 71627-71639) compares the SHELXL
+// weight parameters archived in the CIF-embedded '.res' WGHT records against
+// the values suggested at the end of the file:
+//   - IPR(725) == 2 (SHELXL-20xx refinement) is required.
+//   - The FIRST WGHT record sets PAR(559)/PAR(560) = FN(1)/FN(2); every later
+//     WGHT record overwrites PAR(561)/PAR(562), so the comparison is
+//     first-record vs LAST-record.
+//   - PAR(563) = |FN3|+|FN4|+|FN5|+|FN6| - 1/3 is computed once from the FIRST
+//     record (FN(6) presets to 1/3; absent FN(3..5) count as 0). A simple
+//     (<=2-parameter) scheme gives PAR(563) = 0; the test only applies then.
+//   - Fires when |PAR(563)| < 0.001 AND (|PAR(559)-PAR(561)| > 0.01 OR
+//     |PAR(560)-PAR(562)| > 0.01).
+// Two WGHT records are required (nothing to compare with a single record).
+// Both references fire at G: F385 0.100000 -> 0.0677 (|dA|=0.032), DE2AS_a
+// 0.100000 -> 0.2000 (|dA|=0.10).
+// ---------------------------------------------------------------------------
+function test_965(ctx) {
+    const { model } = ctx;
+    if (getProgramId(model) !== 2) return null;   // IPR(725) == 2
+    const wght = parseResFile(model).WGHT || [];
+    if (wght.length < 2) return null;
+    const nums = (line) => (line.match(/[-+]?\d+(?:\.\d*)?(?:[eE][-+]?\d+)?/g) || []).map(Number);
+    const first = nums(wght[0]);
+    const last = nums(wght[wght.length - 1]);
+    // FN array for the PAR(563) computation: FN(6) presets to 1/3, absent
+    // FN(3..5) count as 0 (platon.f 71628-71632).
+    const fn = [0, 0, 0, 0, 0, 1 / 3];
+    for (let i = 0; i < Math.min(6, first.length); i++) fn[i] = first[i];
+    const par563 = Math.abs(fn[2]) + Math.abs(fn[3]) + Math.abs(fn[4]) + Math.abs(fn[5]) - 1 / 3;
+    if (Math.abs(par563) >= 0.001) return null;   // not a simple 2-param scheme
+    const par559 = first[0] ?? 0, par560 = first[1] ?? 0;
+    const par561 = last[0] ?? 0, par562 = last[1] ?? 0;
+    if (Math.abs(par559 - par561) > 0.01 || Math.abs(par560 - par562) > 0.01) {
+        return [alert(ctx)];
+    }
+    return null;
+}
+
+// ---------------------------------------------------------------------------
 // Registry
 // ---------------------------------------------------------------------------
 
 export const reflectionTests = new Map([
     [907, test_907],
     [941, test_941],
+    [965, test_965],
     [992, test_992],
 ]);

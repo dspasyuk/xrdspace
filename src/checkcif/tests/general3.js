@@ -13,6 +13,7 @@ import { makeAlert, renderMessage } from '../engine.js';
 import { levelFor } from '../levels.js';
 import { hasValue, getTag, getNum, countAtoms } from './helpers.js';
 import { isCentrosymmetric } from './general2.js';
+import { getGeometry } from '../geometry.js';
 
 function alert(ctx, msg, extra = {}) {
     const { def, num } = ctx;
@@ -48,39 +49,60 @@ function test_001(ctx) {
 // ---------------------------------------------------------------------------
 // _007: Number of Unrefined Donor-H Atoms.
 //
-// PLATON counts H atoms that are (a) bonded to a donor/acceptor hetero atom
-// (N/O/S), (b) unrefined (riding model, no position s.u.), and (c) part of the
-// main residue. The parent of a SHELX-style H label (H1N, H12A, H3N ...) is
-// indicated by its trailing characters, which is how we identify donor-H atoms
-// without a bond list.
+// PLATON (platon.f 83272-83276) fires when IPR(658) > 0: the count of H atoms
+// that are (a) bonded to a donor/acceptor hetero atom and (b) unrefined (riding
+// model, position s.u. zero). The donor-H bit (GEN048 field 20, assigned in
+// PLA070, platon.f 30426-30436) is set on an H atom when it is bonded to an atom
+// carrying the donor/acceptor bit (field 23: N/O/S) within the main residue.
 //
-// NOTE: the reference checkCIF report for publish (1).cif did NOT fire this test
-// even though it contains riding H atoms on N/O (H3N, H1O/H2O/H3O). PLATON's
-// exact gate (bit 20 "potential H-bond H" + residue-membership IPR(37)) is
-// stricter than label-suffix inference; semantics here are provisional.
+// We reproduce (a) with the bond engine (src/checkcif/geometry.js): the nearest
+// heavy neighbour of each H is a donor-H when that neighbour is N/O/S. Criterion
+// (b) maps to PLATON's ISU == 0 ("no refined position s.u."): SHELX calc_flag
+// 'calc' (riding), or an absent calc_flag combined with missing coordinate esds.
+//
+// CAVEAT: PLATON additionally restricts the count to the main residue
+// (KAT <= IPR(37)) and one disorder pass (NDLP == 1); we count every unrefined
+// donor-H in the model. Equivalent for single-residue, non-disordered structures
+// (the reference cases). Level G (F385: 2 riding N-H fire; DE2AS_a has no H).
 // ---------------------------------------------------------------------------
 const DONOR_ELEMENTS = new Set(['N', 'O', 'S']);
 
-function hParentElement(label) {
-    // SHELX convention: H label = 'H' + digits + parent suffix (e.g. H1N -> N,
-    // H12A -> A (carbon), H1O -> O). Return the first letter of the suffix,
-    // uppercased, or '' when there is no suffix.
-    if (!label) return '';
-    const m = /^H\d+([A-Za-z].*)?$/.exec(label.trim());
-    if (!m || !m[1]) return '';
-    return m[1][0].toUpperCase();
+// PLATON ISU == 0: the H position s.u. is zero (riding model). In CIF terms a
+// riding H carries no refined positional esd; calc_flag 'calc' states it directly.
+function isUnrefinedH(a) {
+    if (a.calcFlag === 'd') return false;            // explicitly refined
+    if (a.calcFlag === 'calc') return true;          // explicitly riding
+    // calc_flag absent/'.': infer from coordinate esds (riding H carry none).
+    return a.xStd == null && a.yStd == null && a.zStd == null;
 }
 
 function test_007(ctx) {
     const { model } = ctx;
-    let n = 0;
+    // Quick exit when the structure has no H/D atoms at all.
+    let hasH = false;
     for (const a of model.atoms) {
-        if (!a.element || (a.element !== 'H' && a.element !== 'D')) continue;
-        // Unrefined riding H: calc_flag 'calc' (or absent esd on position).
-        const refined = a.calcFlag === 'd';
-        if (refined) continue;
-        const parent = hParentElement(a.label);
-        if (parent && DONOR_ELEMENTS.has(parent)) n++;
+        if (a.element === 'H' || a.element === 'D') { hasH = true; break; }
+    }
+    if (!hasH) return null;
+    const g = getGeometry(model);
+    if (!g || !g.atoms || !g.neighbours) return null;
+    const atoms = g.atoms;
+    let n = 0;
+    for (let i = 0; i < atoms.length; i++) {
+        const a = atoms[i];
+        if (a.element !== 'H' && a.element !== 'D') continue;
+        if (a.x == null || a.y == null || a.z == null) continue; // no position
+        if (!isUnrefinedH(a)) continue;
+        // Nearest heavy neighbour (neighbours are sorted by distance): a donor-H
+        // when that neighbour is N/O/S. Only the nearest heavy neighbour counts,
+        // so a C-H (nearest heavy = C) is correctly not counted.
+        const nbs = g.neighbours.get(i) || [];
+        for (const nb of nbs) {
+            const pel = atoms[nb.j] ? atoms[nb.j].element : null;
+            if (pel === 'H' || pel === 'D') continue;
+            if (pel && DONOR_ELEMENTS.has(pel)) n++;
+            break;
+        }
     }
     if (n > 0) return [alert(ctx, null, { i: n })];
     return null;

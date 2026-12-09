@@ -211,6 +211,77 @@ function test_151(ctx) {
     return [alert(ctx)];
 }
 
+// _152: the supplied (reported) volume s.u. differs from the calculated one.
+//
+// PLATON (platon.f 43232-43253) propagates the six cell-parameter s.u.'s into a
+// volume s.u. (GEN068, platon.f 151616-151685: perturb each parameter by its
+// s.u., accumulate the root-sum-of-squares of the volume deviations, sqrt), then
+// rounds both the calculated and the reported volume s.u. to a
+// mantissa/decimal-count form (GEN041, platon.f 149800-149866, round option
+// IPR(68)=2, 3 relevant decimals) and fires when the scaled mantissa difference
+// exceeds one unit:
+//     IYUNK = MAX(calc_ndec, rep_ndec)
+//     YUNK  = calc_mant·10^(IYUNK−calc_ndec) − rep_mant·10^(IYUNK−rep_ndec)
+//     |YUNK| > 1  ->  ALERT.
+// It requires a calculated s.u. > 0 and a reported volume s.u. > 0 (a missing
+// reported s.u. is PLAT151's concern). The IPR(522)==0 guard is a run-once latch
+// (set right after the check) and is always true for a single-pass validation.
+// Level G (calibrated on F385: calc s.u. 0.66 -> mant 7 vs reported 0.5 -> mant
+// 5, |YUNK| = 2 fires; DE2AS_a: calc 2.06 -> mant 2 vs reported 2 -> mant 2,
+// YUNK = 0 silent).
+// NOTE: the volume is evaluated with the general triclinic formula (GEN163 K=1),
+// which reduces exactly to the crystal-system formula for constrained cells; only
+// parameters carrying an s.u. are perturbed, so constrained angles (no s.u.) are
+// left untouched. Exact for P1/P-1 (both references); a tetragonal cell that
+// reports b = a with its own s.u. would perturb both and slightly overestimate.
+function test_152(ctx) {
+    const { model } = ctx;
+    const rep = parseNumEsd(getTag(model, '_cell_volume'));
+    if (!rep || rep.value == null || !(rep.esd > 0)) return null;
+    const tags = ['_cell_length_a', '_cell_length_b', '_cell_length_c',
+        '_cell_angle_alpha', '_cell_angle_beta', '_cell_angle_gamma'];
+    const cell = [], esds = [];
+    for (const t of tags) {
+        const p = parseNumEsd(getTag(model, t));
+        if (!p || p.value == null) return null;   // need a complete cell
+        cell.push(p.value);
+        esds.push(p.esd > 0 ? p.esd : 0);
+    }
+    // GEN068: volume s.u. by perturbing each parameter by its own s.u.
+    const base = cellVolume(cell[0], cell[1], cell[2], cell[3], cell[4], cell[5]);
+    if (base == null) return null;
+    let sv = 0;
+    for (let i = 0; i < 6; i++) {
+        if (esds[i] > 0) {
+            const pert = cell.slice();
+            pert[i] += esds[i];
+            const vp = cellVolume(pert[0], pert[1], pert[2], pert[3], pert[4], pert[5]);
+            if (vp == null) return null;
+            sv += (base - vp) ** 2;
+        }
+    }
+    const calcSu = Math.sqrt(sv);
+    if (!(calcSu > 0)) return null;
+    // GEN041 rounding (round option IPR(68) = 2, 3 relevant decimals): scale the
+    // s.u. until its leading digit is >= 2, then report mantissa + decimal count.
+    const round = (sx) => {
+        let n = 0, xm = 1.0;
+        while (n < 3) {
+            if (Math.trunc(sx * xm + 0.051) < 2) { xm *= 10; n += 1; } else break;
+        }
+        return { mant: Math.max(1, Math.round(sx * xm)), ndec: n };
+    };
+    const calc = round(calcSu);
+    const rp = round(rep.esd);
+    const iyunk = Math.max(calc.ndec, rp.ndec);
+    const yunk = calc.mant * 10 ** (iyunk - calc.ndec)
+        - rp.mant * 10 ** (iyunk - rp.ndec);
+    if (Math.abs(yunk) > 1) {
+        return [alert(ctx, undefined, { i: Math.abs(Math.round(yunk)) })];
+    }
+    return null;
+}
+
 // ---------------------------------------------------------------------------
 // Temperature / missing-datum checks (_193–_199)
 // ---------------------------------------------------------------------------
@@ -372,6 +443,7 @@ export const cellSymTests = new Map([
     [149, test_149],
     [150, test_150],
     [151, test_151],
+    [152, test_152],
     [181, test_181],
     [182, test_182],
     [183, test_183],
