@@ -19,7 +19,7 @@ import {
 } from './engine.js';
 import { computeMergeStatistics } from '../src/merge.js';
 
-const DATA_URL = new URL('../test/taurine/taurine_unmerged.hkl', import.meta.url);
+const DATA_URL = new URL('../tests/test/taurine/taurine_unmerged.hkl', import.meta.url);
 
 const fmt = (x, n = 3) => (Number.isFinite(x) ? Number(x).toFixed(n) : '—');
 const pct = (x, n = 2) => (Number.isFinite(x) ? `${(x * 100).toFixed(n)}%` : '—');

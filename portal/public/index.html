@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>xrdspace portal — crystallography in your browser</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+<header>
+  <div class="brand">
+    <span class="logo">xrdspace</span>
+    <span class="badge">portal</span>
+  </div>
+  <nav id="nav">
+    <a href="#/" data-route="">Home</a>
+    <a href="#/checkcif" data-route="checkcif">checkCIF validation</a>
+    <a href="#/spacegroup" data-route="spacegroup">Space group</a>
+    <a href="#/merge" data-route="merge">Merging statistics</a>
+  </nav>
+</header>
+
+<main id="view"></main>
+
+<footer>
+  <span>🔒 All computation runs client-side in your browser — files are never uploaded.</span>
+  <span class="foot-right">
+    engine: xrdspace <span id="engineVersion">…</span>
+    · <a href="/demo/" id="demoLink" hidden>3D demo</a>
+  </span>
+</footer>
+
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

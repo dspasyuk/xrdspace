@@ -4,6 +4,11 @@
   "type": "module",
   "description": "XPREP-style space-group determination and reflection merging for X-ray diffraction HKL data (JavaScript)",
   "main": "src/index.js",
+  "files": [
+    "src",
+    "README.md",
+    "LICENSE"
+  ],
   "bin": {
     "xrdspace": "src/xrdspace.js"
   },

@@ -1,0 +1,29 @@
+{
+  "name": "xrdspace-portal",
+  "version": "0.1.0",
+  "description": "Web portal for xrdspace crystallography: checkCIF/PLATON validation, space-group determination and merging statistics. All heavy computation runs client-side in the browser; the server only serves static files.",
+  "type": "module",
+  "main": "server.js",
+  "bin": {
+    "xrdspace-portal": "server.js"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.0",
+    "xrdspace": "file:.."
+  },
+  "keywords": [
+    "crystallography",
+    "checkcif",
+    "platon",
+    "space-group",
+    "xrd",
+    "cif",
+    "diffraction",
+    "merging-statistics"
+  ],
+  "author": "Denis Spasyuk",
+  "license": "MIT"
+}
