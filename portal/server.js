@@ -63,6 +63,13 @@ app.use('/samples', express.static(path.join(__dirname, 'samples'), noCache));
 const hasDemo = fs.existsSync(path.join(ROOT, 'demo', 'index.html'));
 if (hasDemo) {
     app.use('/demo', express.static(path.join(ROOT, 'demo'), noCache));
+    // The demo imports the engine through relative `../src/...` specifiers and
+    // fetches its dataset from `../tests/test/taurine/...`. From the repository
+    // root those resolve natively; under the portal we mirror the same paths so
+    // the demo works identically in both places. /src comes from the installed
+    // package (identical to /engine); /tests comes from the checkout.
+    app.use('/src', express.static(path.join(XRDS, 'src'), noCache));
+    app.use('/tests', express.static(path.join(ROOT, 'tests'), noCache));
 }
 
 app.get('/api/health', (_req, res) => {
