@@ -363,6 +363,15 @@ export function buildGeometry(model, options = {}) {
     // sort neighbour lists by distance
     for (const [, arr] of neighbours) arr.sort((p, q) => p.dist - q.dist);
 
+    // rings6 is computed LAZILY (memoised on first access). The cycle search is
+    // exponential in the neighbour-list size and, on dense bond graphs (many
+    // symmetry images within the bond cutoff — e.g. 03PHO_a reaches coordination
+    // 41), it explores ~10^6 paths and can take tens of seconds. No current test
+    // consumes rings6 (the ring-statistics tests _330.._338 are deferred), so
+    // computing it eagerly was pure waste; a getter keeps the API available for
+    // those future tests without taxing every validation. See geometry.js header.
+    let rings6Cache;
+
     return {
         atoms: atoms.map((a, i) => ({ ...a, cart: cart[i], frac: frac[i] })),
         bonds,
@@ -391,8 +400,16 @@ export function buildGeometry(model, options = {}) {
             const arr = neighbours.get(i);
             return arr ? arr.length : 0;
         },
-        /** Find six-membered rings of atom indices (simple cycle search). */
-        rings6: findRings6(neighbours, n),
+        /**
+         * Six-membered rings (atom-index cycles), found by a simple cycle search.
+         * Lazy + memoised: the search is exponential on dense graphs and no
+         * current test reads it (ring tests _330.._338 deferred). Accessing this
+         * property on a dense structure is expensive — budget accordingly.
+         */
+        get rings6() {
+            if (rings6Cache === undefined) rings6Cache = findRings6(neighbours, n);
+            return rings6Cache;
+        },
     };
 }
 
