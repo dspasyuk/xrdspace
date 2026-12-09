@@ -297,13 +297,20 @@ function extractAtoms(block) {
     return atoms;
 }
 
-/** Parse the inline "(n)" s.u. of a CIF value token, or null. */
+/**
+ * Parse the inline "(n)" s.u. of a CIF value token, or null.
+ *
+ * The parenthesised digits must be scaled by the value's decimal places, exactly
+ * as parseNumEsd does: "0.5417(2)" -> 0.0002 (2 x 10^-4), "0.41918(19)" ->
+ * 0.00019 (19 x 10^-5). Returning the raw integer (2, 19) instead — as an
+ * earlier version did — makes coordinate s.u. ratios wrong by the factor of ten
+ * between coordinates quoted to different decimal counts, which made _160 fire
+ * for atoms whose true s.u. ratio is ~1. Delegates to parseNumEsd so the two
+ * parsers can never drift apart again.
+ */
 function esdOf(tok) {
-    if (tok === undefined || tok === null) return null;
-    const s = String(tok).trim();
-    const m = /\((\d+)\)\s*$/.exec(s);
-    if (!m) return null;
-    return Number(m[1]);
+    const parsed = parseNumEsd(tok);
+    return parsed ? parsed.esd : null;
 }
 
 /** Unit-cell volume from lengths and angles (deg). */
