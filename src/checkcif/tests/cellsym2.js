@@ -396,14 +396,17 @@ function test_165(ctx) {
 }
 
 // _166: s.u.'s given on coordinates for calc-flagged atoms.
-// PLATON-2026 has no call site for this test; implemented per the message
-// semantics: count atoms with calc_flag set that nevertheless carry coordinate
-// s.u.'s. Provisional.
+// "Calc-flagged" means _atom_site_calc_flag = 'calc' (position CALCULATED,
+// e.g. riding-model H), NOT merely "calc_flag present". Refined atoms carry
+// calc_flag = 'd' and normally have coordinate s.u.'s, so counting them made
+// this fire on every structure (over-fire on F385 & DE2AS_a, confirmed against
+// genuine PLATON which stays silent). Only 'calc' atoms with coordinate s.u.'s
+// are inconsistent and worth a note.
 function test_166(ctx) {
     const { model } = ctx;
     let n = 0;
     for (const atom of model.atoms) {
-        if (!atom.calcFlag) continue;
+        if (atom.calcFlag !== 'calc') continue;
         if (atom.xStd != null || atom.yStd != null || atom.zStd != null) n++;
     }
     if (n > 0) {
